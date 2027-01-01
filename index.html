@@ -59,6 +59,25 @@
   #banner .bs{margin-top:14px;font-size:19px;font-weight:500;letter-spacing:.26em;
     text-indent:.26em;color:#e7e9ec}
 
+  #callBtn{position:fixed;z-index:12;top:max(22px,env(safe-area-inset-top));left:max(24px,env(safe-area-inset-left));
+    min-height:44px;padding:0 14px;overflow:hidden;opacity:0;pointer-events:none;font-family:inherit;
+    font-size:11px;font-weight:800;letter-spacing:.14em;color:#a9b0b8;background:rgba(10,12,14,.62);
+    border:1px solid rgba(255,255,255,.18);touch-action:none;-webkit-tap-highlight-color:transparent}
+  #hud.on~#callBtn{opacity:1}
+  #callBtn span{position:relative}
+  #callF{position:absolute;left:0;bottom:0;height:4px;width:0;background:#d9a441}
+  #callBtn.on{color:#0b111c;background:#d9a441;pointer-events:auto;cursor:pointer}
+  #offer{position:fixed;z-index:23;left:50%;top:20%;transform:translateX(-50%);display:none;gap:10px;
+    width:min(640px,calc(100vw - 32px))}
+  body.offer #offer{display:flex}
+  #offer button{flex:1 1 0;min-width:0;min-height:84px;padding:12px 8px;font-family:inherit;color:#f2f4f7;
+    background:rgba(11,17,28,.94);border:2px solid #d9a441;cursor:pointer;touch-action:none;
+    -webkit-tap-highlight-color:transparent}
+  #offer button:hover,#offer button:focus-visible{background:#24304a}
+  #offer b,#offer span{display:block;font-size:13px;letter-spacing:.06em}
+  #offer span{margin-top:6px;font-size:12px;color:#c4cad1;letter-spacing:.02em}
+  #offer i{display:inline-block;font-style:normal;font-size:12px;font-weight:800;padding:2px 8px;margin-bottom:8px;
+    color:#0b111c;background:#f2f4f7}
   #hpWrap{position:absolute;left:34px;bottom:34px;display:flex;align-items:center;gap:16px}
   #hpBar{width:400px;height:16px;background:rgba(10,12,14,.62);
     box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
@@ -114,13 +133,14 @@
   .rule{width:120px;height:2px;background:#f2f4f7;margin:22px auto}
   .sub{font-size:15px;line-height:1.7;color:#c4cad1;max-width:56ch;margin:0 auto}
   .keys{display:flex;flex-wrap:wrap;gap:10px 26px;justify-content:center;margin:26px auto 0;
-    max-width:600px;font-size:12.5px;color:#aab1b9;letter-spacing:.08em}
+    max-width:720px;font-size:12.5px;color:#aab1b9;letter-spacing:.08em}
   .keys b{display:inline-block;min-width:30px;padding:3px 7px;margin-right:8px;color:#0b111c;
     background:#e8ebee;font-weight:700;font-size:11px}
   .cta{display:block;margin:28px auto 0;padding:12px 26px;border:1px solid #f2f4f7;
     background:#0b111c;color:#f2f4f7;font-size:14px;font-weight:700;letter-spacing:.3em;text-indent:.3em}
   .cta:hover{background:#f2f4f7;color:#0b111c}
-  .comfort{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+  .comfort{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
+  .comfort .chip{padding:8px 12px;letter-spacing:.12em;text-indent:.12em}
   body.reduced-effects #grain,body.reduced-effects #flash{display:none}
   body.reduced-effects *{animation:none!important;transition:none!important}
   @keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
@@ -235,6 +255,10 @@
      and the pause button. It sits just above the thumb cluster instead. */
   @media (max-height:500px){
     body.touch #ammoWrap{bottom:calc(178px + env(safe-area-inset-bottom))}
+    #offer{top:78px;width:min(480px,calc(100vw - 32px))}
+    #offer button{min-height:56px;padding:6px}
+    #offer b{font-size:12px}#offer span{margin-top:3px}#offer i{margin-bottom:4px}
+    body.offer.touch #ammoWrap{visibility:hidden}
   }
   /* Narrow portrait: TURN and RELOAD used to land on the stick. Stack the
      cluster over FIRE and lift the readouts clear of it. */
@@ -246,6 +270,9 @@
     body.touch #ammoWrap{right:20px;bottom:calc(280px + env(safe-area-inset-bottom))}
     body.touch #score{top:78px;right:22px}
     body.touch #rotHint{top:130px;white-space:nowrap}
+    #callBtn{top:78px;left:16px}
+    #offer{top:172px;gap:6px}
+    #offer b{font-size:11px}#offer span{font-size:11px}
   }
 </style>
 </head>
@@ -278,6 +305,8 @@
   </div>
 </div>
 
+<button type="button" id="callBtn" disabled><i id="callF"></i><span id="callT">EXPRESS</span></button>
+<div id="offer" role="group" aria-label="Pick an upgrade"></div>
 <div id="banner"><div class="bt" id="bTitle">WAVE 1</div><div class="bs" id="bSub">TRACK CLEAR</div></div>
 
 <div class="tui" id="joy"><div id="joyK"></div></div>
@@ -301,14 +330,18 @@
     </div>
     <button type="button" class="cta" id="cta">DEPLOY</button>
     <div class="comfort" role="group" aria-label="Comfort controls">
-      <button type="button" class="chip" id="muteBtn" aria-pressed="false">MUTE SOUND</button>
-      <button type="button" class="chip" id="effectsBtn" aria-pressed="false">REDUCED EFFECTS</button>
+      <button type="button" class="chip" id="muteBtn">MUTE SOUND</button>
+      <button type="button" class="chip" id="effectsBtn">REDUCED EFFECTS</button>
+      <button type="button" class="chip" id="brightBtn">BRIGHTER</button>
+      <button type="button" class="chip" id="highlightBtn">HIGHLIGHT</button>
+      <button type="button" class="chip" id="lookBtn">LOOK: MED</button>
     </div>
     <div class="prestige" id="prestigeLine">NEW GAME+ 0 · NO BADGES</div>
     <div class="keys">
       <span><b>WASD</b>move</span><span><b>SHIFT</b>sprint</span><span><b>SPACE</b>jump</span>
       <span><b>MOUSE</b>aim</span><span><b>LMB</b>fire</span><span><b>RMB</b>aim down sights</span>
-      <span><b>R</b>reload</span><span><b>1 2 3</b>weapons</span><span><b>ESC</b>pause</span>
+      <span><b>R</b>reload</span><span><b>1 2 3</b>weapons</span><span><b>4 5 6</b>upgrades</span>
+      <span><b>E</b>call express</span><span><b>ESC</b>pause</span>
     </div>
     <div class="note" id="note">Ammunition comes off the bodies. When the horn sounds, the express takes anything on the right-hand yellow line. Except you. Wave 15 is THE LAST TRAIN.</div>
   </div>
@@ -339,10 +372,13 @@ const randi=(a,b)=>Math.floor(a+Math.random()*(b-a+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const TAU=Math.PI*2;
 const smooth=t=>t*t*(3-2*t);
-const prefs={muted:false,reducedEffects:matchMedia('(prefers-reduced-motion: reduce)').matches};
+const prefs={muted:false,reducedEffects:matchMedia('(prefers-reduced-motion: reduce)').matches,
+  brighter:false,highlight:false,look:'med'};
+const LOOK={low:0.65,med:1,high:1.5};
 try{
   const saved=JSON.parse(localStorage.getItem('ashworthPrefs')||'null');
-  for(const key of Object.keys(prefs))if(typeof saved?.[key]==='boolean')prefs[key]=saved[key];
+  for(const key of Object.keys(prefs))if(key!=='look'&&typeof saved?.[key]==='boolean')prefs[key]=saved[key];
+  if(Object.hasOwn(LOOK,saved?.look))prefs.look=saved.look;
 }catch(e){}
 document.body.classList.toggle('reduced-effects',prefs.reducedEffects);
 
@@ -2563,11 +2599,11 @@ function updatePickups(dt){
     if(d<1.5||p.t>34){
       if(d<1.5){
         if(p.med){
-          player.hp=Math.min(100,player.hp+35);hudHP();
+          player.hp=Math.min(maxHP(),player.hp+35);hudHP();
         } else {
           for(const k in weapons){
             const w=weapons[k];
-            w.reserve=Math.min(w.def.maxReserve,w.reserve+Math.round(w.def.mag*(badge[3]?1.7:0.85)));
+            w.reserve=Math.min(reserveOf(w.def),w.reserve+Math.round(w.def.mag*(badge[3]?1.7:0.85)));
           }
           hudAmmo();
         }
@@ -2753,6 +2789,7 @@ function spawnZombie(type,x,y,z,opts){
   const sh=new THREE.Mesh(shadowGeo,shadowMat.clone());
   sh.rotation.x=-Math.PI/2;enemyRoot.add(sh);e.shadow=sh;
   enemies.push(e);
+  if(prefs.highlight)tintZombie(e,0);
   SFX.growl(e.pos,false);
   return e;
 }
@@ -2802,6 +2839,13 @@ function raycastEnemies(origin,dir,maxT){
   return best;
 }
 
+/* Hit flash, over the optional highlight. The highlight is a warm self-glow on
+   materials the zombie already has, so it costs no draw calls. */
+function tintZombie(e,f){
+  const h=prefs.highlight&&!e.dead?1:0;
+  for(let i=0;i<3;i++){const k=i<2?f:0;
+    e.refs.mats[i].emissive.setRGB(Math.max(k,h*0.055),Math.max(k*0.25,h*0.036),Math.max(k*0.2,h*0.008));}
+}
 function damageEnemy(e,amount,head,dir){
   if(e.dead)return false;
   e.hp-=amount;e.flash=0.09;e.hurt=0.18;
@@ -2815,6 +2859,7 @@ function killEnemy(e,head,dir,byTrain){
   e.dead=true;e.deadT=0;
   e.fallDir=(Math.random()<0.5?1:-1);
   stats.kills++;waveKills++;score+=e.pts*(head?1.5:1);
+  if(!byTrain)addCharge(e.pts*(head?1.5:1));     // the train does not pay for its own ticket
   SFX.zombieDie(e.pos);
   SFX.headcrack(e.pos);
   bloodBurst(e.pos.x,e.pos.y+(e.crawl?0.45:(head?2.3:1.5))*e.scale,e.pos.z,head?26:16,dir);
@@ -2833,8 +2878,7 @@ function updateEnemies(dt){
   for(let i=enemies.length-1;i>=0;i--){
     const e=enemies[i];
     if(e.flash>0){e.flash-=dt;const f=e.flash>0?0.7:0;
-      e.refs.mats[1].emissive.setRGB(f,f*0.25,f*0.2);
-      e.refs.mats[0].emissive.setRGB(f,f*0.25,f*0.2);}
+      tintZombie(e,f);}
     if(e.dead){
       e.deadT+=dt;
       const t=Math.min(1,e.deadT/0.55);
@@ -3153,6 +3197,65 @@ let gameState='menu';
 let waveNum=0,waveKills=0,waveShots=0,waveHits=0,score=0;
 const stats={kills:0,shots:0,hits:0};
 
+/* =============================================================== UPGRADES
+   One of three, free, after every odd wave, for this run only. Points are never
+   spent, because the score is the record; they charge the express instead. */
+const UPGRADES={
+  dmg   :{n:'HOLLOW POINTS',d:'+10% damage'},
+  reload:{n:'QUICK HANDS',d:'12% faster reload'},
+  mag   :{n:'BIG MAGS',d:'+25% magazine'},
+  hp    :{n:'THICK SKIN',d:'+20 health'},
+  speed :{n:'RUNNING SHOES',d:'+6% speed'},
+  ammo  :{n:'DEEP POCKETS',d:'Refill, +25% ammo'},
+  call  :{n:'SWITCHBOARD',d:'+1 express call'}
+};
+const UP_MAX=2,CALL_MAX=2,up={};
+let offer=null,calls=0,charge=0;
+const maxHP=()=>100+20*up.hp;
+const magOf=d=>Math.ceil(d.mag*(1+0.25*up.mag));
+const reserveOf=d=>Math.round(d.maxReserve*(1+0.25*up.ammo));
+const moveSpeed=()=>4.5*(badge[4]?1.1:1)*(1+0.06*up.speed);
+const callCost=()=>1500+500*waveNum;             // about one call a wave, early or late
+function resetUpgrades(){
+  for(const k in UPGRADES)up[k]=0;
+  calls=0;charge=0;closeOffer();hudCall();
+}
+function openOffer(){
+  const pool=Object.keys(UPGRADES).filter(k=>k==='call'?calls<CALL_MAX:up[k]<UP_MAX);
+  for(let i=pool.length-1;i>0;i--){const j=randi(0,i);[pool[i],pool[j]]=[pool[j],pool[i]];}
+  offer=pool.slice(0,3);
+  elOffer.innerHTML=offer.map((k,i)=>'<button type="button" data-k="'+k+'">'+(touchMode?'':'<i>'+(i+4)+'</i>')+
+    '<b>'+UPGRADES[k].n+'</b><span>'+UPGRADES[k].d+'</span></button>').join('');
+  document.body.classList.add('offer');
+}
+function closeOffer(){offer=null;elOffer.innerHTML='';document.body.classList.remove('offer');}
+function takeUpgrade(k){
+  if(!offer||!offer.includes(k)||gameState!=='playing')return;
+  closeOffer();
+  if(k==='call')calls=Math.min(CALL_MAX,calls+1);else up[k]++;
+  if(k==='hp'){player.hp=Math.min(maxHP(),player.hp+20);hudHP();}
+  if(k==='ammo')for(const n in weapons)weapons[n].reserve=reserveOf(weapons[n].def);
+  if(k==='speed')MOVE_SPD=moveSpeed();
+  showHS(UPGRADES[k].n,1.4);SFX.pickup();hudAmmo();hudCall();
+}
+function addCharge(pts){
+  if(calls>=CALL_MAX)return;
+  charge+=pts;
+  if(charge>=callCost()){charge=0;calls++;SFX.chime();}
+  hudCall();
+}
+function callExpress(){
+  if(gameState!=='playing'||calls<1||express.state!=='idle')return;
+  calls--;expressT=Math.max(expressT,13);        // not two in a row
+  expressPass();hudCall();
+}
+function hudCall(){
+  elCall.classList.toggle('on',calls>0);
+  elCall.disabled=calls<1;
+  elCallT.textContent=calls>0?(touchMode?'':'E · ')+'CALL EXPRESS'+(calls>1?' ×'+calls:''):'EXPRESS';
+  elCallF.style.width=(calls>=CALL_MAX?100:Math.min(100,charge/callCost()*100))+'%';
+}
+
 /* ========================================================== PRESTIGE (NG+) */
 const FINAL_WAVE=15;
 const BADGES=[
@@ -3198,6 +3301,7 @@ function setPrestigeLine(){
 const $=id=>document.getElementById(id);
 const elHud=$('hud'), elHP=$('hpFill'), elHPn=$('hpNum'), elAmmo=$('ammoN'),
       elWName=$('wName'), elReload=$('reloadTag'), elWtT=$('wtTitle'), elWtS=$('wtSub'),
+      elOffer=$('offer'), elCall=$('callBtn'), elCallT=$('callT'), elCallF=$('callF'),
       elBanner=$('banner'), elBT=$('bTitle'), elBS=$('bSub'), elScore=$('scK'), elKills=$('scL'),
       elDmg=$('dmg'), elLow=$('lowhp'), elHM=$('hm'), elScreens=$('screens'),
       elPanel=$('panel'), elFlash=$('flash'), elHS=$('hspop'),
@@ -3222,10 +3326,10 @@ function hudAmmo(){
   elReload.style.opacity=w.reloading>0?1:0;
 }
 function hudHP(){
-  const h=clamp(player.hp,0,100);
+  const hp=clamp(player.hp,0,maxHP()),h=hp/maxHP()*100;
   elHP.style.width=h+'%';
   elHP.style.background=h>60?'#ffffff':h>30?'#e8b23c':'#d0392b';
-  elHPn.textContent=Math.ceil(h);
+  elHPn.textContent=Math.ceil(hp);
   elLow.style.opacity=h<35?(1-h/35)*0.9:0;
 }
 /* The record is a score, so the score is what the player watches. */
@@ -3316,7 +3420,7 @@ function fire(){
     if(eh){
       _end.copy(_o).addScaledVector(_dir,eh.t);
       const head=!!eh.hb.head;
-      const dmg=d.dmg*(badge[0]?1.12:1)*(head?(d.hs+(badge[1]?0.5:0)):eh.hb.mult);
+      const dmg=d.dmg*(badge[0]?1.12:1)*(1+0.10*up.dmg)*(head?(d.hs+(badge[1]?0.5:0)):eh.hb.mult);
       stats.hits++;waveHits++;
       damageEnemy(eh.e,dmg,head,_dir);
       bloodBurst(_end.x,_end.y,_end.z,head?12:6,_dir);
@@ -3358,13 +3462,13 @@ function fire(){
 }
 function startReload(){
   const w=weapons[curWeapon];
-  if(w.reloading>0||w.ammo>=w.def.mag||w.reserve<=0)return;
-  w.reloading=w.reloadMax=(w.def.reload)*(badge[2]?0.8:1);w.reloadStage=0;
+  if(w.reloading>0||w.ammo>=magOf(w.def)||w.reserve<=0)return;
+  w.reloading=w.reloadMax=(w.def.reload)*(badge[2]?0.8:1)*(1-0.12*up.reload);w.reloadStage=0;
   SFX.reload('out');
   hudAmmo();
 }
 function finishReload(w){
-  const need=w.def.mag-w.ammo;
+  const need=magOf(w.def)-w.ammo;
   const take=Math.min(need,w.reserve);
   w.ammo+=take;w.reserve-=take;
   hudAmmo();
@@ -3569,7 +3673,7 @@ function updatePlayer(dt){
      fresh and damage taken was never really damage. It now stops well short of
      full: getting back above the cap costs you a medkit, which means walking
      out to where the bodies fell. */
-  const regenCap=casual?85:70;
+  const regenCap=(casual?85:70)+20*up.hp;
   if(player.lastHurt>(casual?8:10)&&player.hp<regenCap&&player.hp>0){
     player.hp=Math.min(regenCap,player.hp+(casual?6:4)*dt);hudHP();
   }
@@ -3646,6 +3750,7 @@ function buildComposition(n,final){
   return list;
 }
 function startWave(){
+  if(offer)takeUpgrade(offer[0]);                // out of time: never lose the pick
   waveNum++;waveKills=0;waveShots=0;waveHits=0;pausesLeft=PAUSES_PER_WAVE;
   const final=waveNum>=FINAL_WAVE;
   const baseN=final?36:Math.min(44,5+Math.round(waveNum*3.1));
@@ -3720,6 +3825,7 @@ function updateWaves(dt){
   if(wave.state==='intermission'){
     wave.t-=dt;
     if(wave.t<=0)startWave();
+    else if(wave.offer&&wave.t<8.5){wave.offer=false;openOffer();topWave('PICK AN UPGRADE');}   // once the banner is down
     else if(wave.t<3.2)topWave('NEXT WAVE IN '+Math.ceil(wave.t));
   }
   else if(wave.state==='train'){
@@ -3753,11 +3859,11 @@ function updateWaves(dt){
       SFX.waveClear();
       for(const k in weapons){
         const w=weapons[k];
-        w.reserve=Math.min(w.def.maxReserve,w.reserve+Math.round(w.def.mag*(badge[3]?1.6:0.7)));
+        w.reserve=Math.min(reserveOf(w.def),w.reserve+Math.round(w.def.mag*(badge[3]?1.6:0.7)));
       }
       hudAmmo();
       if(trainState.mode==='open')trainState.mode='closing';
-      wave.state='intermission';wave.t=9;
+      wave.state='intermission';wave.t=waveNum%2?12:9;wave.offer=waveNum%2===1;
       topWave('TRACK CLEAR');
     }
   }
@@ -3834,7 +3940,7 @@ function requestLook(){
 document.addEventListener('mousemove',e=>{
   if(pointerLocked&&gameState==='playing'){
     const dx=e.movementX||0,dy=e.movementY||0;
-    player.yaw-=dx*SENS;player.pitch-=dy*SENS;
+    player.yaw-=dx*SENS*LOOK[prefs.look];player.pitch-=dy*SENS*LOOK[prefs.look];
     lookDX+=dx*0.0016;lookDY+=dy*0.0016;
   } else if(fallbackLook){
     fbX=(e.clientX/window.innerWidth-0.5)*2;
@@ -3871,6 +3977,7 @@ window.addEventListener('contextmenu',e=>e.preventDefault());
    unmapped so nothing else changes. */
 const KEYMAP={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',KeyR:'r',KeyQ:'q',
   Digit1:'1',Digit2:'2',Digit3:'3',Numpad1:'1',Numpad2:'2',Numpad3:'3',
+  Digit4:'4',Digit5:'5',Digit6:'6',Numpad4:'4',Numpad5:'5',Numpad6:'6',KeyE:'e',
   Space:' ',Escape:'escape',ShiftLeft:'shift',ShiftRight:'shift'};
 const keyOf=e=>KEYMAP[e.code]||e.key.toLowerCase();
 window.addEventListener('keydown',e=>{
@@ -3878,6 +3985,8 @@ window.addEventListener('keydown',e=>{
   keys[k]=true;
   if(k==='q'&&(gameState==='over'||gameState==='won')){quitToTitle();return;}
   if(gameState!=='playing')return;
+  if(k==='e'&&!e.repeat)callExpress();
+  if(offer&&k>='4'&&k<='6')takeUpgrade(offer[k-4]);
   if(k==='r')startReload();
   if(k==='1')switchWeapon('pistol');
   if(k==='2')switchWeapon('smg');
@@ -3904,7 +4013,11 @@ const touch={joyId:-1,joyOn:false,joyX:0,joyZ:0,joyMag:0,joyCX:0,joyCY:0,
              lookId:-1,lastLx:0,lastLy:0,fire:false,jump:false};
 const joyEl=document.getElementById('joy'), joyK=document.getElementById('joyK');
 const JOY_R=70;
-const TSENS=0.0028;   // touch look sensitivity: one screen-sweep ≈ 180 degrees
+const TSENS=0.005;    // one sweep across an upright phone is about 110 degrees
+function touchLook(dx,dy){
+  const s=TSENS*LOOK[prefs.look];
+  player.yaw-=dx*s;player.pitch=clamp(player.pitch-dy*s,-1.35,1.35);
+}
 function joyReset(){
   touch.joyId=-1;touch.joyOn=false;touch.joyX=0;touch.joyZ=0;touch.joyMag=0;
   joyK.style.transform='translate(-50%,-50%)';
@@ -3958,8 +4071,7 @@ window.addEventListener('pointermove',e=>{
   } else if(e.pointerId===touch.lookId){
     const dx=e.clientX-touch.lastLx, dy=e.clientY-touch.lastLy;
     touch.lastLx=e.clientX;touch.lastLy=e.clientY;
-    player.yaw-=dx*TSENS;
-    player.pitch=clamp(player.pitch-dy*TSENS,-1.35,1.35);
+    touchLook(dx,dy);
     lookDX+=dx*0.0016;lookDY+=dy*0.0016;
   }
 },false);
@@ -3980,8 +4092,7 @@ window.addEventListener('pointermove',e=>{
     const dx=e.clientX-lx, dy=e.clientY-ly;
     lx=e.clientX;ly=e.clientY;
     if(Math.abs(dx)+Math.abs(dy)<2)return;
-    player.yaw-=dx*TSENS;
-    player.pitch=clamp(player.pitch-dy*TSENS,-1.35,1.35);
+    touchLook(dx,dy);
     lookDX+=dx*0.0016;lookDY+=dy*0.0016;
   });
   el.addEventListener('pointerup',e=>{e.stopPropagation();touch.fire=false;lookId=-1;});
@@ -4050,6 +4161,13 @@ bindBtn(document.getElementById('flipBtn'),()=>{
   if(player.yaw>Math.PI)player.yaw-=TAU;
 });
 bindBtn(document.getElementById('reloadBtn'),()=>{startReload();});
+/* Real buttons: pointerdown for thumbs, click for keyboards and switch access. */
+elCall.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();lastTouchT=Date.now();callExpress();});
+elCall.addEventListener('click',e=>{if(!e.detail)callExpress();});
+for(const type of ['pointerdown','click'])elOffer.addEventListener(type,e=>{
+  const b=e.target.closest('button');if(!b)return;
+  e.preventDefault();e.stopPropagation();lastTouchT=Date.now();takeUpgrade(b.dataset.k);
+});
 bindBtn(document.getElementById('pauseBtn'),()=>{pause();});
 if(touchMode){
   document.querySelectorAll('#slots .slot').forEach(s=>{
@@ -4082,14 +4200,22 @@ setDiff(casual);
 function comfortControls(){
   return '<div class="comfort" role="group" aria-label="Comfort controls">'+
     '<button type="button" class="chip" id="muteBtn">MUTE SOUND</button>'+
-    '<button type="button" class="chip" id="effectsBtn">REDUCED EFFECTS</button></div>';
+    '<button type="button" class="chip" id="effectsBtn">REDUCED EFFECTS</button>'+
+    '<button type="button" class="chip" id="brightBtn">BRIGHTER</button>'+
+    '<button type="button" class="chip" id="highlightBtn">HIGHLIGHT</button>'+
+    '<button type="button" class="chip" id="lookBtn">LOOK: MED</button></div>';
 }
+const PREF_BTN={muteBtn:'muted',effectsBtn:'reducedEffects',brightBtn:'brighter',highlightBtn:'highlight'};
 function syncComfort(){
   document.body.classList.toggle('reduced-effects',prefs.reducedEffects);
-  for(const [id,key] of [['muteBtn','muted'],['effectsBtn','reducedEffects']]){
+  for(const [id,key] of Object.entries(PREF_BTN)){
     const button=document.getElementById(id);
     if(button){button.setAttribute('aria-pressed',String(prefs[key]));button.classList.toggle('on',prefs[key]);}
   }
+  const look=document.getElementById('lookBtn');
+  if(look)look.textContent='LOOK: '+prefs.look.toUpperCase();
+  renderer.toneMappingExposure=prefs.brighter?1.5:1.04;
+  for(const e of enemies)if(!e.dead)tintZombie(e,0);
   if(prefs.reducedEffects)updateFlicker(0);
 }
 function setPanel(html){
@@ -4188,7 +4314,7 @@ function victory(){
   if(document.exitPointerLock)document.exitPointerLock();
 }
 function gameOver(){
-  gameState='over';clearHeldInput();
+  gameState='over';clearHeldInput();closeOffer();
   SFX.gameOver();
   elFlash.style.opacity=prefs.reducedEffects?0:0.55;setTimeout(()=>elFlash.style.opacity=0,120);
   const acc=stats.shots?Math.round(stats.hits/stats.shots*100):0;
@@ -4217,7 +4343,7 @@ function quitToTitle(){
 }
 function startGame(){
   clearEnemies();clearPickups();clearHeldInput();
-  player.pos.set(0,EYE,30);player.hp=100;player.y=0;player.vy=0;player.onGround=true;
+  player.pos.set(0,EYE,30);player.hp=100;up.hp=0;player.y=0;player.vy=0;player.onGround=true;
   player.yaw=0;player.pitch=0;player.lastHurt=99;player.shake=0;
   player.bob=player.bobAmt=player.stepT=0;
   recoilP=recoilY=recoilVP=recoilVY=0;
@@ -4230,7 +4356,7 @@ function startGame(){
   pauseT=0;pauseShown=-1;expressT=rand(9,16);
   waveNum=waveKills=waveShots=waveHits=0;score=0;runT=0;stats.kills=0;stats.shots=0;stats.hits=0;
   pausesLeft=PAUSES_PER_WAVE;   // the redeploy intermission belongs to no wave yet
-  MOVE_SPD=4.5*(badge[4]?1.1:1);
+  resetUpgrades();MOVE_SPD=moveSpeed();
   for(const k in weapons){
     const w=weapons[k];w.ammo=w.def.mag;w.reserve=w.def.reserve;w.reloading=0;w.cool=0;
     w.pumping=w.bloom=w.kickZ=w.kickR=w.raise=w.flashTimer=w.reloadMax=0;w.flashMat.opacity=0;
@@ -4242,7 +4368,7 @@ function startGame(){
   trainState.mode='away';trainState.z=-120;trainState.doorOpen=0;train.visible=false;
   train.position.z=-120;   // raycasts ignore visibility: a hidden train at the platform still stops bullets
   resetExpress();resetBlackout();
-  wave.state='intermission';wave.t=4.5;wave.queue=0;wave.composition.length=0;
+  wave.state='intermission';wave.offer=false;wave.t=4.5;wave.queue=0;wave.composition.length=0;
   hudAmmo();hudHP();hudKills();topWave('STAND BY');
   gameState='playing';
   elScreens.classList.add('hide');elHud.classList.add('on');
@@ -4256,8 +4382,10 @@ elScreens.addEventListener('pointerdown',()=>{
 elScreens.addEventListener('click',e=>{
   const button=e.target.closest?.('button');
   if(!button||!elScreens.contains(button))return;
-  if(button.id==='muteBtn'||button.id==='effectsBtn'){
-    const key=button.id==='muteBtn'?'muted':'reducedEffects';prefs[key]=!prefs[key];
+  if(PREF_BTN[button.id]||button.id==='lookBtn'){
+    const key=PREF_BTN[button.id];
+    if(key)prefs[key]=!prefs[key];
+    else prefs.look={low:'med',med:'high',high:'low'}[prefs.look];
     try{localStorage.setItem('ashworthPrefs',JSON.stringify(prefs));}catch(e){}
     SFX.setMuted(prefs.muted);if(!prefs.muted)unlockAudio();syncComfort();return;
   }
