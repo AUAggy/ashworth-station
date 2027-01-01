@@ -7,7 +7,7 @@ window.__test = {
   startWave, buildComposition, loadSave, gameOver, victory, quitToTitle, pause, resume,
   suspend: typeof suspend === 'function' ? suspend : undefined,
   spawnFlank, spawnOne, raycastEnemies, dropAmmo, dropMed, updatePickups, clearPickups,
-  damageEnemy, damagePlayer, express, expressPass, updateExpress, updateFlicker,
+  damageEnemy, damagePlayer, express, expressPass, updateExpress, blackout, mains, updateBlackout, updateFlicker,
   player, weapons, keys, touch, wave, enemies, stats, trainState, train, trainDoors, trainDoorWorldZ, pickups, blockers,
   camera, muzzleLight, flickers,
   limits: {Z_MIN,Z_MAX,PLAT,BED,EYE,TRAIN_X},
