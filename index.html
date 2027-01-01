@@ -14,7 +14,8 @@
 <meta property="og:image" content="https://auaggy.github.io/ashworth-station/og-image.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:type" content="image/jpg">
+<meta property="og:image:type" content="image/jpeg">
+<link rel="canonical" href="https://auaggy.github.io/ashworth-station/">
 <link rel="icon" href="data:,">
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
@@ -128,7 +129,7 @@
   .stats div span{display:block;font-size:38px;font-weight:700;letter-spacing:.03em}
   .stats div em{display:block;font-style:normal;font-size:11px;letter-spacing:.2em;color:#98a0a8;
     margin-top:4px}
-  .note{margin-top:26px;font-size:11.5px;color:#6f767e;letter-spacing:.06em}
+  .note{margin-top:26px;font-size:11.5px;color:#8b929a;letter-spacing:.06em}
   .prestige{margin-top:18px;font-size:11.5px;font-weight:700;letter-spacing:.32em;text-indent:.32em;
     color:#d9a441;min-height:14px}
   .badge{margin-top:26px;font-size:13px;font-weight:800;letter-spacing:.24em;text-indent:.24em;
@@ -230,6 +231,22 @@
     #score{top:18px;right:20px}#score .k{font-size:19px}
     #hspop{font-size:18px}
   }
+  /* Short landscape phones: the ammo block used to ride up over the kill count
+     and the pause button. It sits just above the thumb cluster instead. */
+  @media (max-height:500px){
+    body.touch #ammoWrap{bottom:calc(178px + env(safe-area-inset-bottom))}
+  }
+  /* Narrow portrait: TURN and RELOAD used to land on the stick. Stack the
+     cluster over FIRE and lift the readouts clear of it. */
+  @media (max-width:480px) and (orientation:portrait){
+    body.touch #jumpBtn{right:calc(26px + env(safe-area-inset-right));bottom:calc(158px + env(safe-area-inset-bottom))}
+    body.touch #flipBtn{right:calc(108px + env(safe-area-inset-right));bottom:calc(158px + env(safe-area-inset-bottom))}
+    body.touch #reloadBtn{right:calc(150px + env(safe-area-inset-right));bottom:calc(60px + env(safe-area-inset-bottom))}
+    body.touch #hpWrap{bottom:calc(244px + env(safe-area-inset-bottom))}
+    body.touch #ammoWrap{right:20px;bottom:calc(280px + env(safe-area-inset-bottom))}
+    body.touch #score{top:78px;right:22px}
+    body.touch #rotHint{top:130px;white-space:nowrap}
+  }
 </style>
 </head>
 <body>
@@ -243,7 +260,7 @@
 
 <div id="hud">
   <div id="waveTop"><div class="t" id="wtTitle">WAVE 1</div><div class="s" id="wtSub">5 LEFT</div></div>
-  <div id="score"><div class="k" id="scK">0</div><div class="l">KILLS</div></div>
+  <div id="score"><div class="k" id="scK">0</div><div class="l" id="scL">0 KILLS</div></div>
   <div id="hspop">HEADSHOT +150</div>
   <div id="ch"><i class="v up"></i><i class="v dn"></i><i class="h lf"></i><i class="h rt"></i></div>
   <div id="hm"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i></div>
@@ -295,7 +312,7 @@
       <button type="button" class="chip" id="effectsBtn" aria-pressed="false">REDUCED EFFECTS</button>
     </div>
     <div class="prestige" id="prestigeLine">NEW GAME+ 0 · NO BADGES</div>
-    <div class="note" id="note">Ammunition comes off the bodies. You have to go and get it. Look down. The wounds stay behind. Wave 15 is THE LAST TRAIN: hold it to forge a New Game+.</div>
+    <div class="note" id="note">Ammunition comes off the bodies. You have to go and get it. When the horn sounds, the express takes anything on the right-hand yellow line. Except you. Wave 15 is THE LAST TRAIN: hold it to forge a New Game+.</div>
   </div>
 </div>
 
@@ -670,10 +687,9 @@ const SFX=(function(){
       const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;
       o.connect(lp);const g=env(lp,0.12,0.3,4.0,t);out(g,0.35);o.start(t);o.stop(t+4.2);
     },
-    express(){
+    horn(){
       if(!ctx)return;const t=ctx.currentTime;
-      setRumble(0.14);
-      // horn
+      setRumble(0.10);
       [233,311].forEach(f=>{
         const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=f;
         const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1100;
@@ -682,7 +698,10 @@ const SFX=(function(){
         const p=ctx.createStereoPanner();p.pan.value=0.7;g.connect(p);p.connect(master);
         o.start(t);o.stop(t+1.2);
       });
-      // whoosh
+    },
+    express(){
+      if(!ctx)return;const t=ctx.currentTime;
+      setRumble(0.14);
       const n=src(1);const bp=ctx.createBiquadFilter();bp.type='bandpass';
       bp.frequency.setValueAtTime(220,t);bp.frequency.linearRampToValueAtTime(1800,t+2.8);
       bp.Q.value=0.8;n.connect(bp);
@@ -1162,6 +1181,19 @@ function texTrainSkin(){
     x.strokeStyle='rgba('+g+','+(g+3)+','+(g+8)+',.5)';x.lineWidth=rand(.5,1.6);
     x.beginPath();const y=rand(0,H);x.moveTo(0,y);x.lineTo(W,y+rand(-1,1));x.stroke();}
   for(let i=0;i<30;i++) splotch(x,rand(0,W),rand(0,H),rand(6,30),'#8d9298',rand(.05,.2));
+  /* Fluted steel below the windows, rivets, and dirt that runs downhill. The
+     normal map comes off this canvas, so the flutes catch the strip lights. */
+  for(let y=168;y<H-10;y+=9){
+    x.fillStyle='rgba(40,46,52,.55)';x.fillRect(0,y,W,2);
+    x.fillStyle='rgba(255,255,255,.35)';x.fillRect(0,y+3,W,2);
+  }
+  x.fillStyle='rgba(60,66,72,.7)';
+  for(let i=6;i<W;i+=12)for(const y of [30,160]){x.beginPath();x.arc(i,y,1.6,0,TAU);x.fill();}
+  for(let i=0;i<18;i++){
+    const px=rand(0,W),y=rand(20,150),h=rand(40,110),g=x.createLinearGradient(0,y,0,y+h);
+    g.addColorStop(0,'rgba(52,46,38,.28)');g.addColorStop(1,'rgba(52,46,38,0)');
+    x.fillStyle=g;x.fillRect(px,y,rand(2,7),h);
+  }
   noiseOverlay(x,W,H,12);
   return c;
 }
@@ -1294,6 +1326,93 @@ function texSkin(){
   return c;
 }
 
+/* Driver's end: one painted plane instead of a dozen little boxes. */
+function texCab(front){
+  const W=256,H=192,c=cvs(W,H),x=c.getContext('2d');
+  x.fillStyle='#8e959b';x.fillRect(0,0,W,H);
+  x.fillStyle='#14181c';x.fillRect(0,0,W,34);                        // sign box
+  x.fillStyle=front?'#ffb52e':'#5a4a20';x.font='700 20px Helvetica,Arial';x.textAlign='center';x.textBaseline='middle';
+  x.fillText('UPTOWN',150,18);
+  x.beginPath();x.arc(74,18,13,0,TAU);x.fillStyle='#0b7a3a';x.fill();
+  x.fillStyle='#fff';x.fillText('6',74,19);
+  x.fillStyle='#0b0f13';x.fillRect(14,44,72,62);x.fillRect(170,44,72,62);x.fillRect(102,50,52,60);   // glass
+  x.strokeStyle='#4b5258';x.lineWidth=3;x.strokeRect(96,40,64,140);                                  // end door
+  x.strokeStyle='rgba(190,205,215,.35)';x.lineWidth=5;
+  for(const px of [24,182]){x.beginPath();x.moveTo(px+34,46);x.lineTo(px+12,104);x.stroke();}
+  x.fillStyle='#1f8a4c';x.fillRect(0,116,94,9);x.fillRect(162,116,94,9);
+  for(const px of [34,222]){
+    x.beginPath();x.arc(px,142,14,0,TAU);x.fillStyle='#22272b';x.fill();
+    x.beginPath();x.arc(px,142,10,0,TAU);x.fillStyle=front?'#fffbe8':'#e01c10';x.fill();
+  }
+  for(let i=-1;i<17;i++){x.fillStyle=i%2?'#d9a417':'#15171a';                                        // bumper
+    x.beginPath();x.moveTo(i*16,H);x.lineTo(i*16+16,H);x.lineTo(i*16+28,H-18);x.lineTo(i*16+12,H-18);x.fill();}
+  for(let i=0;i<16;i++)splotch(x,rand(0,W),rand(36,H),rand(5,20),'#3a3630',rand(.08,.28));
+  noiseOverlay(x,W,H,10);
+  return c;
+}
+function texTrainSign(){
+  const c=cvs(256,32),x=c.getContext('2d');
+  x.fillStyle='#08090a';x.fillRect(0,0,256,32);
+  x.fillStyle='#ffab24';x.font='700 21px Helvetica,Arial';x.textBaseline='middle';x.textAlign='center';
+  x.fillText('6  UPTOWN & BRONX',128,17);
+  x.fillStyle='rgba(8,9,10,.45)';for(let i=0;i<256;i+=3)x.fillRect(i,0,1,32);   // LED dots
+  return c;
+}
+/* The express is lit, and it is not empty. */
+function texRiders(){
+  const W=256,H=80,c=cvs(W,H),x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#ffe9b8');g.addColorStop(1,'#b98a48');
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+  for(const [px,top,eyes] of [[40,26,1],[104,34,0],[150,22,1],[216,30,1]]){
+    x.fillStyle='#15110d';x.fillRect(px-11,top,22,22);x.fillRect(px-20,top+24,40,H);
+    if(eyes){x.fillStyle='#d8ff5a';x.fillRect(px-7,top+8,5,3);x.fillRect(px+3,top+8,5,3);}
+  }
+  x.fillStyle='#2a2d30';x.fillRect(0,0,W,4);x.fillRect(0,H-4,W,4);x.fillRect(0,0,4,H);x.fillRect(W-4,0,4,H);
+  return c;
+}
+/* Near-white so the material colour tints it: one canvas dresses every shirt. */
+function texCloth(){
+  const W=128,H=128,c=cvs(W,H),x=c.getContext('2d');
+  x.fillStyle='#e2e0da';x.fillRect(0,0,W,H);
+  for(let i=0;i<W;i+=3){x.fillStyle='rgba(0,0,0,'+(i%2?.07:.03)+')';x.fillRect(i,0,1,H);x.fillRect(0,i,W,1);}
+  x.fillStyle='rgba(30,28,26,.45)';x.fillRect(W/2-1,0,2,H*.55);       // placket
+  for(let i=0;i<4;i++)x.fillRect(W/2-3,10+i*17,5,4);
+  for(let i=0;i<22;i++)splotch(x,rand(0,W),rand(0,H),rand(6,22),'#5c564c',rand(.08,.3));
+  for(let i=0;i<7;i++){                                               // tears
+    const px=rand(8,W-20),py=rand(34,H-8);
+    x.fillStyle='rgba(18,14,13,.85)';x.beginPath();
+    x.moveTo(px,py);x.lineTo(px+rand(8,18),py+rand(-5,5));x.lineTo(px+rand(3,9),py+rand(4,9));x.fill();
+  }
+  for(let i=0;i<9;i++)splotch(x,rand(0,W),rand(0,H),rand(4,15),'#5a0f0c',rand(.35,.75));
+  noiseOverlay(x,W,H,14);
+  return c;
+}
+/* The conductor is the one zombie with a job title, so the coat has to say it. */
+function texUniform(){
+  const W=128,H=128,c=cvs(W,H),x=c.getContext('2d');
+  x.fillStyle='#2b3550';x.fillRect(0,0,W,H);
+  x.fillStyle='#cfcabb';x.beginPath();x.moveTo(46,0);x.lineTo(82,0);x.lineTo(64,46);x.fill();
+  x.fillStyle='#6b1218';x.beginPath();x.moveTo(60,0);x.lineTo(68,0);x.lineTo(70,34);x.lineTo(64,44);x.lineTo(58,34);x.fill();
+  x.strokeStyle='#171d30';x.lineWidth=4;
+  x.beginPath();x.moveTo(44,0);x.lineTo(64,50);x.lineTo(84,0);x.moveTo(64,50);x.lineTo(64,H);x.stroke();
+  x.fillStyle='#d9a441';
+  for(let j=0;j<4;j++)for(const bx of [50,78]){x.beginPath();x.arc(bx,58+j*16,3.4,0,TAU);x.fill();}
+  x.fillRect(90,26,18,10);
+  for(let i=0;i<14;i++)splotch(x,rand(0,W),rand(0,H),rand(5,18),'#11141d',rand(.1,.4));
+  for(let i=0;i<7;i++)splotch(x,rand(0,W),rand(40,H),rand(4,13),'#4a0c0c',rand(.35,.7));
+  noiseOverlay(x,W,H,10);
+  return c;
+}
+/* Supplies are read at a glance mid-fight: a red cross and a brass stripe. */
+function texSupply(med){
+  const c=cvs(64,64),x=c.getContext('2d');
+  x.fillStyle=med?'#e9e5dc':'#5a6b40';x.fillRect(0,0,64,64);
+  x.strokeStyle=med?'#b9b4a8':'#2c3620';x.lineWidth=5;x.strokeRect(2,2,60,60);
+  if(med){x.fillStyle='#c81f1a';x.fillRect(25,12,14,40);x.fillRect(12,25,40,14);}
+  else{x.fillStyle='#e0b23c';for(let i=0;i<4;i++)x.fillRect(13+i*10,18,6,28);}
+  return c;
+}
+
 TEX.tiles=mkTex(texTiles(),1,1);
 TEX.mosaic=mkTex(texMosaic(),1,1);
 TEX.floor=mkTex(texFloor(),1,1);
@@ -1319,6 +1438,14 @@ TEX.vest=mkTex(texVest(),1,1);
 TEX.skin=mkTex(texSkin(),1,1);
 TEX.contact=mkTex(texContact(),1,1);
 TEX.graffiti=mkTex(texGraffiti(),1,1);
+TEX.cloth=mkTex(texCloth(),1,1);
+TEX.uniform=mkTex(texUniform(),1,1);
+TEX.cabFront=mkTex(texCab(true),1,1);
+TEX.cabTail=mkTex(texCab(false),1,1);
+TEX.trainSign=mkTex(texTrainSign(),1,1);
+TEX.riders=mkTex(texRiders(),1,1);
+TEX.med=mkTex(texSupply(true),1,1);
+TEX.ammo=mkTex(texSupply(false),1,1);
 
 /* =============================================================== MATERIALS */
 const MAT={
@@ -1333,6 +1460,41 @@ const MAT={
   paint:new THREE.MeshStandardMaterial({color:0xb42a22,roughness:.55,metalness:.1}),
   glassDark:new THREE.MeshStandardMaterial({color:0x0a0d10,roughness:.16,metalness:.5}),
 };
+
+function boxUV(f,w,h,d){
+  const pos=f.attributes.position,nor=f.attributes.normal;
+  const uv=new Float32Array(pos.count*2);
+  for(let i=0;i<pos.count;i++){
+    const px=pos.getX(i),py=pos.getY(i),pz=pos.getZ(i);
+    const ax=Math.abs(nor.getX(i)),ay=Math.abs(nor.getY(i)),az=Math.abs(nor.getZ(i));
+    let u,v;
+    if(az>=ax&&az>=ay){u=(px+w/2)/w;v=(py+h/2)/h;}
+    else if(ax>=ay){u=(pz+d/2)/d;v=(py+h/2)/h;}
+    else{u=(px+w/2)/w;v=(pz+d/2)/d;}
+    uv[i*2]=clamp(u,0.01,0.99);uv[i*2+1]=clamp(v,0.01,0.99);   // overhang takes the edge colour, never wraps
+  }
+  f.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  return f;
+}
+const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+/* Weld [geometry,x,y,z,hex?,rotZ?] parts into one buffer. Detail that shares a
+   material costs triangles this way instead of draw calls, which is the trade
+   a phone wants. A hex on the parts writes vertex colours. */
+function fuse(parts){
+  const out={position:[],normal:[],uv:[],color:[]},col=new THREE.Color();
+  for(const [src,x,y,z,hex,rz] of parts){
+    const g=src.index?src.toNonIndexed():src;
+    if(rz)g.rotateZ(rz);
+    g.translate(x,y,z);
+    for(const k of ['position','normal','uv'])for(const v of g.attributes[k].array)out[k].push(v);
+    if(hex!==undefined){col.setHex(hex);
+      for(let i=0;i<g.attributes.position.count;i++)out.color.push(col.r,col.g,col.b);}
+    g.dispose();if(g!==src)src.dispose();
+  }
+  const f=new THREE.BufferGeometry();
+  for(const k in out)if(out[k].length)f.setAttribute(k,new THREE.Float32BufferAttribute(out[k],k==='uv'?2:3));
+  return f;
+}
 
 /* --------------------------------------------------------------- chamferBox
    A box with all twelve edges taken off. A 90-degree corner has no facet facing
@@ -1367,20 +1529,7 @@ function chamferBox(w,h,d,c){
      instead of two bands round the chest, and the carriage skin, the hanging
      signs and the zombie skin were rotated the same way. Project the UVs back
      out of the face normal, which is what a box means. */
-  {
-    const pos=f.attributes.position,nor=f.attributes.normal;
-    const uv=new Float32Array(pos.count*2);
-    for(let i=0;i<pos.count;i++){
-      const px=pos.getX(i),py=pos.getY(i),pz=pos.getZ(i);
-      const ax=Math.abs(nor.getX(i)),ay=Math.abs(nor.getY(i)),az=Math.abs(nor.getZ(i));
-      let u,v;
-      if(az>=ax&&az>=ay){u=(px+w/2)/w;v=(py+h/2)/h;}
-      else if(ax>=ay){u=(pz+d/2)/d;v=(py+h/2)/h;}
-      else{u=(px+w/2)/w;v=(pz+d/2)/d;}
-      uv[i*2]=u;uv[i*2+1]=v;
-    }
-    f.setAttribute('uv',new THREE.BufferAttribute(uv,2));
-  }
+  boxUV(f,w,h,d);
   f.computeVertexNormals();
   if(f!==g)g.dispose();
   return f;
@@ -1438,8 +1587,7 @@ const PLAT=6.5;          // platform half width
 const WALL_X=15.0;       // side wall
 const CEIL=4.6;          // ceiling height
 const BED=-1.25;         // track bed level
-const R_NEAR=8.4;        // near track centreline (train)
-const R_FAR=11.7;        // far track centreline (express)
+const R_NEAR=8.4;        // track centreline: train on the left, express on the right
 
 const world=new THREE.Group(); scene.add(world);
 const hitTargets=[];     // meshes bullets can strike
@@ -1919,11 +2067,11 @@ function signal(x,z,rotY){
 }
 for(const zE of [Z_MIN+1.6,Z_MAX-1.6]){
   signal(-7.6,zE,Math.PI/2);   // near track (train side)
-  signal(13.6,zE,Math.PI);     // far track (express side)
+  signal(13.6,zE,Math.PI);     // express side
 }
 function updateSignals(){
   const nearBusy=trainState.mode!=='away';
-  const farBusy=express.state==='run';
+  const farBusy=express.state!=='idle';        // goes red with the horn
   for(const s of signals){
     const near=Math.abs(s.lr.parent.position.x)<10;
     const busy=near?nearBusy:farBusy;
@@ -1991,110 +2139,88 @@ const trainDoors=[];      // {L,R,z,base}
 const CAR_LEN=17, CARS=3;
 
 const matBody=addNormal(new THREE.MeshStandardMaterial({map:TEX.trainSkin,color:0xd9dde1,roughness:.47,metalness:.55}),0.3);
-const matStripe=new THREE.MeshStandardMaterial({color:0x1f8a4c,roughness:.58,metalness:.08});
 const matWin=new THREE.MeshStandardMaterial({map:TEX.window,color:0x9fb0bb,roughness:.10,metalness:.15,
   transparent:true,opacity:.72});
-const matDoor=new THREE.MeshStandardMaterial({color:0xc6cace,roughness:.34,metalness:.68});
-const matInner=new THREE.MeshStandardMaterial({color:0x2a3138,roughness:.85,side:THREE.DoubleSide});
+const matDoor=new THREE.MeshStandardMaterial({color:0xc6cace,vertexColors:true,roughness:.34,metalness:.6});
+/* Everything on a train that is not bare steel or glass, coloured per vertex. */
+const matTrim=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:.25});
+const matCab=m=>new THREE.MeshStandardMaterial({map:m,roughness:.5,metalness:.1,emissive:0xffffff,emissiveMap:m,emissiveIntensity:.3});
+const cabFrontM=matCab(TEX.cabFront),cabTailM=matCab(TEX.cabTail);
+const matDoorLamp=new THREE.MeshBasicMaterial({color:0x3a1206});
 
-/* One buffer per shape for the whole three-car set, not one per car: the roof,
-   skirt, far wall, end caps, doors and grab poles were all built inside the car
-   loop, so three identical copies of each. The two panel widths and their two
-   window sizes are the only variants, so those get two buffers each. Every lit
-   box is chamfered — the carriage is the largest object on screen during the
-   wave, and a hard-edged slab reads as a prop rather than a vehicle. The ceiling
-   light strip stays unchamfered because it is MeshBasicMaterial: unlit, so a
-   bevel has nothing to catch. */
-const CAR={
-  roof  :chamferBox(3.5,0.22,CAR_LEN,0.020),
-  floor :new THREE.BoxGeometry(3.5,0.20,CAR_LEN),      // interior, never lit
-  far   :chamferBox(0.18,2.5,CAR_LEN,0.015),
-  skirt :chamferBox(3.6,1.1,CAR_LEN,0.025),
-  cap   :chamferBox(3.5,2.5,0.2,0.020),
-  door  :chamferBox(0.16,2.28,0.86,0.015),
-  lip   :chamferBox(0.5,0.08,1.9,0.012),
-  pole  :new THREE.CylinderGeometry(0.045,0.045,2.4,8),
-  glass :new THREE.PlaneGeometry(0.62,1.0),
-  farWin:new THREE.PlaneGeometry(2.4,1.0),
-  seg   :{},   // keyed by panel width, filled below
-  win   :{},   // keyed by the same width
-  stripe:{}    // keyed by the same width
-};
-[[-CAR_LEN/2,-6.55],[-4.65,-0.95],[0.95,4.65],[6.55,CAR_LEN/2]].forEach(([a,b])=>{
-  const w=b-a;if(w<=0.02)return;
-  if(!CAR.seg[w]){
-    CAR.seg[w]=chamferBox(0.18,2.5,w,0.015);
-    CAR.win[w]=new THREE.PlaneGeometry(Math.max(w-0.7,0.3),1.0);
-    CAR.stripe[w]=chamferBox(0.06,0.18,w,0.010);
+/* A carriage used to be about forty meshes, three times over. Everything that
+   shares a material is welded instead, and all three cars share the buffers, so
+   the seats, signs, gaskets and cab ends cost fewer draw calls than the plain
+   box did. Only the doors stay separate, because they move. The panels keep
+   their gaps at the doorways: bullets still go through an open door. */
+const CAR=(()=>{
+  const L=CAR_LEN,side=(w,h)=>new THREE.PlaneGeometry(w,h).rotateY(Math.PI/2);
+  const STEEL=0xb9bec2,DARK=0x3b4046,BLACK=0x0d0f11,GREEN=0x1f8a4c;
+  const segs=[[-L/2,-6.55],[-4.65,-0.95],[0.95,4.65],[6.55,L/2]],doors=[-5.6,0,5.6];
+  const body=[[chamferBox(3.5,0.22,L,0.02),0,2.42,0],[chamferBox(0.18,2.5,L,0.015),-1.66,1.2,0]];
+  for(const s of [-1,1])body.push([chamferBox(3.5,2.5,0.2,0.02),0,1.2,s*L/2]);
+  const win=[],sign=[],lamp=[];
+  const trim=[[B(3.5,0.2,L),0,-0.05,0,0x2a3138],[chamferBox(3.6,1.1,L,0.025),0,-0.65,0,DARK],
+    [B(0.05,0.05,L-1),-0.45,2.08,0,STEEL],                                    // grab rail
+    [B(1.3,2.1,0.72),0,1.15,-L/2-0.42,BLACK]];                                 // gangway to the next car
+  segs.forEach(([a,b],i)=>{
+    const w=b-a,z=(a+b)/2,ww=Math.max(w-0.7,0.3);
+    body.push([chamferBox(0.18,2.5,w,0.015),1.66,1.2,z]);
+    win.push([side(ww,1),1.78,1.55,z]);
+    trim.push([B(0.05,1.10,ww+0.10),1.745,1.55,z,BLACK],                      // window gasket
+      [B(0.06,0.18,w),1.78,0.55,z,GREEN],[B(0.05,0.04,w),1.775,0.40,z,0xe8e4d8],
+      [B(0.48,0.10,w-0.3),-1.28,0.46,z,i%2?0xd9702a:0xe0a030],                // seats, seen through the doors
+      [B(0.07,0.48,w-0.3),-1.50,0.80,z,i%2?0xd9702a:0xe0a030],
+      [B(0.36,0.36,w-0.4),-1.34,0.23,z,DARK],
+      [B(0.04,0.80,ww),-1.55,1.52,z,BLACK],
+      [B(0.04,0.20,ww),-1.55,2.08,z,[0xc8402f,0xdfe2e8,0x3767c4,0xe6a12c][i]]);  // ad cards
+    if(w>3)sign.push([side(1.5,0.19),1.80,2.17,z]);
+  });
+  for(let z=-L/2+2;z<L/2-1;z+=3.2)win.push([new THREE.PlaneGeometry(2.4,1).rotateY(-Math.PI/2),-1.78,1.55,z]);
+  for(const d of doors){
+    trim.push([B(0.5,0.08,1.9),1.85,0.03,d,0xd9a417]);                        // yellow sill
+    for(const o of [-1.5,1.5])trim.push([new THREE.CylinderGeometry(0.04,0.04,2.25,6),-0.45,1.18,d+o,STEEL]);
+    lamp.push([B(0.05,0.10,0.16),1.79,2.17,d+1.12]);
   }
-});
-
+  const door=s=>fuse([                                                        // s: which edge meets the other leaf
+    [chamferBox(0.16,2.28,0.86,0.015),0,0,0,0xffffff],
+    [B(0.172,1.10,0.70),0,0.42,0,BLACK],[B(0.18,2.24,0.05),0,0,s*0.41,BLACK],
+    [B(0.172,0.20,0.56),0,-0.55,0,0x8f969c]]);
+  return {body:fuse(body),trim:fuse(trim),win:fuse(win),sign:fuse(sign),lamp:fuse(lamp),
+    doorL:door(1),doorR:door(-1),glass:side(0.62,1.0),strip:B(2.2,0.06,L-1.4),cab:new THREE.PlaneGeometry(3.45,2.45),doors};
+})();
+const signM=new THREE.MeshBasicMaterial({map:TEX.trainSign}),stripM=new THREE.MeshBasicMaterial({color:0xdfe8f2});
 for(let ci=0;ci<CARS;ci++){
-  const car=new THREE.Group();
-  const cz=(ci-(CARS-1)/2)*(CAR_LEN+0.7);
-  const roof=new THREE.Mesh(CAR.roof,matBody);
-  roof.position.set(0,2.42,0);car.add(roof);
-  const floorM=new THREE.Mesh(CAR.floor,matInner);
-  floorM.position.set(0,-0.05,0);car.add(floorM);
-  const far=new THREE.Mesh(CAR.far,matBody);
-  far.position.set(-1.66,1.2,0);car.add(far);
-  const skirt=new THREE.Mesh(CAR.skirt,
-    new THREE.MeshStandardMaterial({color:0x3b4046,roughness:.8,metalness:.4}));
-  skirt.position.set(0,-0.65,0);car.add(skirt);
-  [-1,1].forEach(s=>{
-    const cap=new THREE.Mesh(CAR.cap,matBody);
-    cap.position.set(0,1.2,s*CAR_LEN/2);car.add(cap);
-  });
-  const doorZ=[-5.6,0,5.6];
-  const segs=[[-CAR_LEN/2,-6.55],[-4.65,-0.95],[0.95,4.65],[6.55,CAR_LEN/2]];
-  segs.forEach(([a,b])=>{
-    const w=b-a;if(w<=0.02)return;
-    const p=new THREE.Mesh(CAR.seg[w],matBody);
-    p.position.set(1.66,1.2,(a+b)/2);car.add(p);
-    const win=new THREE.Mesh(CAR.win[w],matWin);
-    win.rotation.y=Math.PI/2;win.position.set(1.78,1.55,(a+b)/2);car.add(win);
-    const st=new THREE.Mesh(CAR.stripe[w],matStripe);
-    st.position.set(1.78,0.55,(a+b)/2);car.add(st);
-  });
-  for(let z=-CAR_LEN/2+2;z<CAR_LEN/2-1;z+=3.2){
-    const win=new THREE.Mesh(CAR.farWin,matWin);
-    win.rotation.y=-Math.PI/2;win.position.set(-1.78,1.55,z);car.add(win);
-  }
-  doorZ.forEach(dz=>{
-    const mk=side=>{
-      const d=new THREE.Mesh(CAR.door,matDoor);
-      d.position.set(1.66,1.14,dz+side*0.44);d.userData.dyn=true;
-      const glass=new THREE.Mesh(CAR.glass,matWin);
-      glass.rotation.y=Math.PI/2;glass.position.set(0.1,0.42,0);d.add(glass);
+  const car=new THREE.Group(),cz=(ci-(CARS-1)/2)*(CAR_LEN+0.7);
+  const put=(geo,mat,y)=>{const m=new THREE.Mesh(geo,mat);m.position.y=y||0;car.add(m);return m;};
+  addHit(put(CAR.body,matBody));addHit(put(CAR.trim,matTrim));addHit(put(CAR.win,matWin));
+  put(CAR.sign,signM);put(CAR.lamp,matDoorLamp);put(CAR.strip,stripM,2.28);
+  for(const dz of CAR.doors){
+    const mk=s=>{
+      const d=new THREE.Mesh(s<0?CAR.doorL:CAR.doorR,matDoor);d.position.set(1.66,1.14,dz+s*0.44);
+      const g=new THREE.Mesh(CAR.glass,matWin);g.position.set(0.1,0.42,0);d.add(g);
       car.add(d);return d;
     };
-    const L=mk(-1),R=mk(1);
-    trainDoors.push({L,R,z:cz+dz,base:dz});
-    const lip=new THREE.Mesh(CAR.lip,
-      new THREE.MeshStandardMaterial({color:0x53585d,roughness:.6,metalness:.6}));
-    lip.position.set(1.85,0.03,dz);car.add(lip);
-  });
-  const strip=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.06,CAR_LEN-1.4),
-    new THREE.MeshBasicMaterial({color:0xdfe8f2}));
-  strip.position.set(0,2.28,0);car.add(strip);
-  for(let z=-CAR_LEN/2+2.5;z<CAR_LEN/2-1;z+=3.6){
-    const pole=new THREE.Mesh(CAR.pole,
-      new THREE.MeshStandardMaterial({color:0xb9bec2,roughness:.3,metalness:.85}));
-    pole.position.set(rand(-0.8,0.8),1.2,z);car.add(pole);
+    trainDoors.push({L:mk(-1),R:mk(1),z:cz+dz,base:dz});
   }
-  car.position.z=cz;
-  train.add(car);
-  car.traverse(o=>{if(o.isMesh&&!o.userData.dyn)addHit(o);});
+  car.position.z=cz;train.add(car);
+}
+/* It pulls in and out towards +z, so that is the end with the headlights. */
+const TRAIN_NOSE=((CARS-1)*(CAR_LEN+0.7)+CAR_LEN)/2+0.12;
+for(const s of [-1,1]){
+  const cab=new THREE.Mesh(CAR.cab,s>0?cabFrontM:cabTailM);
+  cab.position.set(0,1.2,s*(s>0?TRAIN_NOSE:TRAIN_NOSE+0.70));if(s<0)cab.rotation.y=Math.PI;
+  train.add(cab);
 }
 const headBeam=new THREE.SpotLight(0xfff0d0,0,55,0.38,0.6,1.4);
-headBeam.position.set(0,1.2,-CARS*CAR_LEN/2);
+headBeam.position.set(0,1.2,TRAIN_NOSE);
 train.add(headBeam);
-const headTarget=new THREE.Object3D();headTarget.position.set(0,0.6,-CARS*CAR_LEN/2-20);
+const headTarget=new THREE.Object3D();headTarget.position.set(0,0.6,TRAIN_NOSE+20);
 train.add(headTarget);headBeam.target=headTarget;
 const headGlowMat=new THREE.MeshBasicMaterial({map:TEX.glow,transparent:true,
   blending:THREE.AdditiveBlending,depthWrite:false});
 const headGlow=new THREE.Mesh(new THREE.PlaneGeometry(5,4),headGlowMat);
-headGlow.position.set(0,1.1,-CARS*CAR_LEN/2-0.4);train.add(headGlow);
+headGlow.position.set(0,0.7,TRAIN_NOSE+0.3);train.add(headGlow);
 
 train.position.set(TRAIN_X,0,-120);
 const trainState={mode:'away',t:0,doorOpen:0,z:-120,targetZ:0,speed:0};
@@ -2104,7 +2230,6 @@ function trainArrive(){
   train.visible=true;headBeam.intensity=150;
   SFX.trainApproach();
 }
-function trainDepart(){ trainState.mode='leaving'; trainState.t=0; SFX.trainDepart(); headBeam.intensity=140; }
 
 function updateTrain(dt){
   const ts=trainState;
@@ -2134,47 +2259,95 @@ function updateTrain(dt){
   train.position.z=ts.z;
   const o=ts.doorOpen*0.88;
   trainDoors.forEach(d=>{d.L.position.z=d.base-0.44-o;d.R.position.z=d.base+0.44+o;});
+  matDoorLamp.color.setHex(ts.mode==='open'||ts.mode==='closing'||ts.mode==='braking'?0xffa21a:0x3a1206);   // amber: doors live
   const flick=0.85+Math.sin(performance.now()*0.02)*0.05;
   headGlowMat.opacity=(ts.mode==='away')?0:flick;
 }
 function trainDoorWorldZ(i){ return train.position.z+trainDoors[i].z; }
 
 /* ================================================================ EXPRESS
-   Roars through on the far track between waves. Purely cosmetic. */
-const express={state:'idle',z:0,dir:1};
+   Does not stop here. Runs the right-hand rails on its own clock and takes
+   whatever is on or past the yellow line: the horn is the player's cue to drag
+   the horde over there. It never hurts the player. */
+const EXPRESS_HALF=38.5,EXPRESS_WARN=3,YELLOW=PLAT-0.73;
+const express={state:'idle',t:0,z:0,dir:1,kills:0,pts:0};
 {
   const g=new THREE.Group();g.visible=false;express.g=g;scene.add(g);
+  /* Whole train in three welded meshes and two painted ends. */
+  const body=[],trim=[],win=[],RED=0xb42a22,DARK=0x23272b;
   for(let ci=-1;ci<=1;ci++){
-    const body=new THREE.Mesh(new THREE.BoxGeometry(2.5,2.2,25),matBody);
-    body.position.set(0,1.4,ci*26);g.add(body);
-    const roof=new THREE.Mesh(new THREE.BoxGeometry(3.4,0.3,25),
-      new THREE.MeshStandardMaterial({color:0x70767c,roughness:.5,metalness:.6}));
-    roof.position.set(0,2.5,ci*26);g.add(roof);
-    for(const sx of [-1,1]) for(const wz of [-8,-4,0,4,8]){
-      const win=new THREE.Mesh(new THREE.PlaneGeometry(2.2,0.7),matWin);
-      win.position.set(sx*1.27,1.7,ci*26+wz);win.rotation.y=sx>0?-Math.PI/2:Math.PI/2;g.add(win);
+    const z=ci*26;
+    body.push([chamferBox(2.9,2.2,25,0.05),0,1.4,z]);
+    trim.push([chamferBox(3.4,0.3,25,0.04),0,2.5,z,0x70767c],[B(2.7,0.7,25),0,-0.05,z,DARK]);
+    for(const s of [-1,1]){
+      trim.push([B(0.05,0.20,25),s*1.46,0.75,z,RED],[B(0.05,0.05,25),s*1.46,0.58,z,0xe8e4d8]);
+      for(const wz of [-10,-6,-2,2,6,10])win.push([new THREE.PlaneGeometry(2.6,0.8).rotateY(s*Math.PI/2),s*1.47,1.7,z+wz]);
+      for(const bz of [-9.5,-7.5,7.5,9.5])
+        trim.push([new THREE.CylinderGeometry(0.46,0.46,0.16,10).rotateZ(Math.PI/2),s*0.74,-0.62,z+bz,0x6a6f74]);
     }
+    for(const bz of [-8.5,8.5])trim.push([B(1.9,0.45,3.4),0,-0.62,z+bz,DARK]);
+    if(ci<1)trim.push([B(1.6,1.9,1.1),0,1.3,z+13,0x0d0f11]);
+  }
+  for(const [parts,mat,hit] of [[body,matBody,1],[trim,matTrim,1],
+      [win,new THREE.MeshBasicMaterial({map:TEX.riders}),0]]){
+    const m=new THREE.Mesh(fuse(parts),mat);m.userData.dyn=true;g.add(m);if(hit)addHit(m);
+  }
+  for(const s of [-1,1]){
+    const cab=new THREE.Mesh(CAR.cab,s<0?cabFrontM:cabTailM);
+    cab.scale.set(0.84,0.9,1);cab.position.set(0,1.4,s*38.56);if(s<0)cab.rotation.y=Math.PI;g.add(cab);
   }
   express.light=new THREE.PointLight(0xffedc4,0,45,2);
-  express.light.position.set(0,1.5,-38);g.add(express.light);
+  /* Well ahead of the nose, or it bleaches its own face. */
+  express.light.position.set(0,1.5,-45);g.add(express.light);
   express.glow=new THREE.Mesh(new THREE.PlaneGeometry(6,5),headGlowMat.clone());
-  express.glow.position.set(0,1.2,-38.6);g.add(express.glow);
+  express.glow.rotation.y=Math.PI;
+  express.glow.position.set(0,1.2,-38.7);g.add(express.glow);
 }
+function resetExpress(){
+  express.state='idle';express.g.visible=false;express.light.intensity=0;
+  express.g.position.set(R_NEAR,0,200);        // raycasts ignore visibility, so park it out of range
+}
+resetExpress();
 function expressPass(){
   if(express.state!=='idle')return;
   express.dir=Math.random()<0.5?1:-1;
-  express.z=express.dir>0?-130:130;
-  express.state='run';express.g.visible=true;
-  express.light.intensity=60;
-  SFX.express();
+  express.state='warn';express.t=EXPRESS_WARN;express.kills=express.pts=0;
+  showHS('EXPRESS COMING',EXPRESS_WARN);
+  SFX.horn();
+}
+function expressStrike(prevZ){
+  const d=express.dir,nose=express.z*d+EXPRESS_HALF,was=prevZ*d+EXPRESS_HALF,tail=nose-EXPRESS_HALF*2;
+  for(const e of enemies){
+    if(e.dead)continue;
+    const z=e.pos.z*d;
+    if(z>nose||z<tail)continue;
+    /* The nose clears the yellow line; after that only the trackbed is deadly,
+       or anyone wandering up to a passing train would drop dead beside it. */
+    const first=z>was;
+    if(first?e.pos.x+e.radius<YELLOW:e.pos.x<PLAT+0.2)continue;
+    if(e.type==='conductor'){
+      if(!first)continue;                      // one blow per pass: half, not a free boss kill
+      if(!damageEnemy(e,e.max*0.5,false,null))continue;
+    } else killEnemy(e,false,null,true);
+    e.fling=d*26;
+    express.kills++;express.pts+=e.pts;
+    showHS('EXPRESS ×'+express.kills+' +'+express.pts,1.4);
+  }
 }
 function updateExpress(dt){
-  if(express.state!=='run')return;
-  express.z+=express.dir*53*dt;
-  express.g.position.set(R_FAR,0,express.z);
-  if(Math.abs(express.z)>132){
-    express.state='idle';express.g.visible=false;express.light.intensity=0;
+  if(express.state==='warn'){
+    express.t-=dt;if(express.t>0)return;
+    express.z=express.dir>0?-130:130;
+    express.g.rotation.y=express.dir>0?Math.PI:0;   // headlight leads
+    express.state='run';express.g.visible=true;express.light.intensity=60;
+    SFX.express();
   }
+  if(express.state!=='run')return;
+  const prev=express.z;
+  express.z+=express.dir*53*dt;
+  express.g.position.set(R_NEAR,0,express.z);
+  expressStrike(prev);
+  if(Math.abs(express.z)>132)resetExpress();
 }
 /* ================================================================ EFFECTS */
 const fxRoot=new THREE.Group();scene.add(fxRoot);
@@ -2240,9 +2413,7 @@ function updateParticles(dt){
       p.m.position.y=0.03;p.v.y*=-0.25;p.v.x*=0.6;p.v.z*=0.6;
       if(p.kind===1&&Math.random()<0.4)bloodDecal(p.m.position.x,p.m.position.z,rand(0.2,0.5));
     }
-    const f=1-p.life/p.max;
-    p.m.scale.setScalar(Math.max(0.05,p.m.scale.x*(p.kind===1?1:0.965)));
-    if(p.kind!==1)p.m.material.opacity=f;
+    p.m.scale.setScalar(Math.max(0.05,p.m.scale.x*(p.kind===1?1:Math.pow(0.965,dt*60))));
   }
 }
 function sparkBurst(x,y,z,n,nx,ny,nz){
@@ -2337,11 +2508,11 @@ function updateShells(dt){
 
 /* -- ammo pickups -- */
 const pickups=[];
-const pickupMat=new THREE.MeshStandardMaterial({color:0x2e3a22,roughness:.7,metalness:.3,
-  emissive:0x8ab43a,emissiveIntensity:.55});
+const pickupMat=new THREE.MeshStandardMaterial({map:TEX.ammo,roughness:.7,metalness:.1,
+  emissive:0x8ab43a,emissiveMap:TEX.ammo,emissiveIntensity:.55});
 const pickupGeo=new THREE.BoxGeometry(0.3,0.16,0.2);
-const medMat=new THREE.MeshStandardMaterial({color:0xd8d4cc,roughness:.65,metalness:.1,
-  emissive:0x3a0e0c,emissiveIntensity:0.8});
+const medMat=new THREE.MeshStandardMaterial({map:TEX.med,roughness:.65,metalness:.1,
+  emissive:0xffffff,emissiveMap:TEX.med,emissiveIntensity:.28});
 const medGeo=new THREE.BoxGeometry(0.28,0.2,0.22);
 const pickupHaloGeo=new THREE.PlaneGeometry(0.9,0.9);
 /* Regen now stops at 70, so there has to be a way back up. Medkits only drop
@@ -2398,19 +2569,65 @@ function clearPickups(){pickups.forEach(p=>{fxRoot.remove(p.m);fxRoot.remove(p.h
 
 /* ================================================================ ENEMIES */
 const enemies=[];
+const SKULL=0x140a09,TOOTH=0xb5a983,CLOTH=0xffffff,SHOE=0x3a3532;
+/* Same mesh count as a plain box man: each entry is one draw call, and the
+   shape inside it is welded. Heads and torsos keep the proportions HITBOX was
+   built around; change one and check the other. */
 const EG={
-  torso:chamferBox(0.82,1.06,0.46,0.045),
-  head :chamferBox(0.58,0.54,0.52,0.04),
-  arm  :(()=>{const g=chamferBox(0.26,0.94,0.26,0.03);g.translate(0,-0.47,0);return g;})(),
-  leg  :(()=>{const g=chamferBox(0.28,1.02,0.33,0.035);g.translate(0,-0.51,0);return g;})(),
-  eye  :new THREE.BoxGeometry(0.12,0.07,0.04),
-  jaw  :new THREE.BoxGeometry(0.34,0.12,0.1),
-  hand :chamferBox(0.26,0.2,0.26,0.03),
-  hat  :new THREE.CylinderGeometry(0.17,0.19,0.14,10),
-  brim :new THREE.CylinderGeometry(0.26,0.26,0.02,12)
+  torso:boxUV(fuse([
+    [chamferBox(0.84,0.60,0.48,0.06),0,0.23,0],          // chest and shoulders
+    [chamferBox(0.68,0.56,0.40,0.05),0,-0.25,0],         // waist
+    [B(0.20,0.26,0.05),-0.22,-0.60,0.17],[B(0.17,0.16,0.05),0.01,-0.56,0.18],[B(0.20,0.30,0.05),0.22,-0.62,0.17],
+    [B(0.24,0.22,0.05),-0.20,-0.58,-0.17],[B(0.24,0.30,0.05),0.14,-0.62,-0.17]   // torn hem, covers the hip gap
+  ]),0.84,1.06,0.48),
+  head:fuse([
+    [chamferBox(0.57,0.40,0.52,0.06),0,0.07,0],          // cranium
+    [chamferBox(0.45,0.24,0.44,0.04),0,-0.19,0.03],      // jaw
+    [B(0.25,0.07,0.10),-0.13,0.125,0.27,undefined,-0.16],[B(0.25,0.07,0.10),0.13,0.125,0.27,undefined,0.16], // scowl
+    [B(0.08,0.11,0.07),0,-0.03,0.28],                    // nose
+    [B(0.06,0.13,0.10),-0.30,0.01,0],[B(0.06,0.10,0.09),0.30,0.02,0],            // ears
+    [B(0.27,0.24,0.27),0,-0.36,-0.03]                    // neck
+  ]),
+  face:fuse([
+    [B(0.19,0.13,0.03),-0.14,0.045,0.252,SKULL],[B(0.19,0.13,0.03),0.14,0.045,0.252,SKULL],
+    [B(0.33,0.14,0.04),0,-0.185,0.238,SKULL],
+    ...[-0.12,-0.045,0.06,0.125].map((x,i)=>[B(0.05,i%2?0.06:0.045,0.02),x,-0.14,0.258,TOOTH]),
+    ...[-0.09,0.02,0.10].map((x,i)=>[B(0.045,i%2?0.035:0.05,0.02),x,-0.232,0.258,TOOTH])
+  ]),
+  eyes:fuse([[B(0.12,0.06,0.04),-0.14,0.045,0.262,undefined,-0.16],[B(0.12,0.06,0.04),0.14,0.045,0.262,undefined,0.16]]),
+  arm:fuse([                                             // sleeve, torn at the elbow
+    [chamferBox(0.28,0.48,0.30,0.05),0,-0.20,0,CLOTH],
+    [B(0.09,0.14,0.26),-0.08,-0.48,0,CLOTH],[B(0.09,0.08,0.26),0.07,-0.46,0,CLOTH]
+  ]),
+  hand:fuse([                                            // forearm, palm, fingers
+    [chamferBox(0.19,0.52,0.20,0.03),0,-0.62,0],
+    [chamferBox(0.23,0.17,0.18,0.03),0,-0.93,0],
+    [B(0.055,0.17,0.07),-0.08,-1.07,0.03],[B(0.055,0.20,0.07),0,-1.09,0.03],[B(0.055,0.15,0.07),0.08,-1.06,0.03],
+    [B(0.06,0.13,0.06),0,-0.94,0.12]
+  ]),
+  leg:fuse([
+    [chamferBox(0.29,0.52,0.34,0.04),0,-0.22,0,CLOTH],
+    [chamferBox(0.24,0.46,0.27,0.04),0,-0.67,-0.01,CLOTH],
+    [chamferBox(0.27,0.16,0.44,0.03),0,-0.94,0.06,SHOE]
+  ]),
+  helmet:fuse([
+    [new THREE.CylinderGeometry(0.36,0.395,0.15,14),0,0.235,0],
+    [new THREE.CylinderGeometry(0.22,0.36,0.09,14),0,0.355,0],
+    [B(0.46,0.03,0.16),0,0.175,0.40],
+    [B(0.08,0.06,0.50),0,0.385,0],[B(0.05,0.04,0.50),-0.15,0.375,0],[B(0.05,0.04,0.50),0.15,0.375,0]
+  ]),
+  cap:fuse([
+    [new THREE.CylinderGeometry(0.42,0.37,0.14,14),0,0.31,-0.01,0x5a6ea6],
+    [new THREE.CylinderGeometry(0.385,0.385,0.06,14),0,0.215,0,0xd9a441],
+    [B(0.44,0.03,0.20),0,0.19,0.36,0x11141d],
+    [B(0.13,0.10,0.04),0,0.31,0.40,0xf0c050]
+  ])
 };
-const PANTS=[0x1e2a44,0x22262c,0x2c2418,0x1a2b2a];
-const shirtCols=[0x3d5a52,0x5a4a3a,0x4a4a5a,0x2a4a6e,0x6e2e2a];
+const PANTS=[0x2a3a5c,0x31363e,0x40341f,0x263f3d];
+const shirtCols=[0x56806f,0x866c50,0x6c6c86,0x3d6b9e,0x9a443c];
+/* Sallow, green, grey, bruised. Stepped, not rolled, so spawning draws the
+   same random numbers it always did. */
+const SKINS=[0xffffff,0xe8e2c4,0xc4d0c8,0xf0c8b4];let skinI=0;
 const hatMats=[
   new THREE.MeshStandardMaterial({color:0xd8a437,roughness:.7}),
   new THREE.MeshStandardMaterial({color:0xc9542a,roughness:.7})
@@ -2427,13 +2644,14 @@ function placeShadow(e){
 
 function makeZombie(type){
   const g=new THREE.Group();
-  const skin=addNormal(new THREE.MeshStandardMaterial({map:TEX.skin,color:type==='conductor'?0x8b957f:0xffffff,roughness:.86,metalness:0}),0.4);
+  const skin=addNormal(new THREE.MeshStandardMaterial({map:TEX.skin,color:type==='conductor'?0xa9b39c:SKINS[skinI++%SKINS.length],roughness:.86,metalness:0}),0.4);
   const shirt=type==='conductor'?
-    new THREE.MeshStandardMaterial({color:0x26292e,roughness:.85,metalness:.05}):
+    addNormal(new THREE.MeshStandardMaterial({map:TEX.uniform,roughness:.85,metalness:0}),0.4):
     (Math.random()<0.32)?
       addNormal(new THREE.MeshStandardMaterial({map:TEX.vest,color:0xffffff,roughness:.9,metalness:0}),0.6):
-      new THREE.MeshStandardMaterial({color:pick(shirtCols),roughness:.9,metalness:0});
-  const pants=new THREE.MeshStandardMaterial({color:pick(PANTS),roughness:.92,metalness:0});
+      addNormal(new THREE.MeshStandardMaterial({map:TEX.cloth,color:pick(shirtCols),roughness:.9,metalness:0}),0.5);
+  const pants=new THREE.MeshStandardMaterial({color:pick(PANTS),vertexColors:true,roughness:.92,metalness:0});
+  if(type==='conductor')pants.color.setHex(0x2b3550);
   /* Crawlers get a cold cyan eye. At a downward glance in a dark station the
      eye colour is the only thing that reads at range, so it has to be the one
      colour nothing else on the platform uses. */
@@ -2441,17 +2659,14 @@ function makeZombie(type){
 
   const torso=new THREE.Mesh(EG.torso,shirt);torso.position.y=1.55;g.add(torso);
   const head=new THREE.Mesh(EG.head,skin);head.position.y=2.36;g.add(head);
-  [-0.15,0.15].forEach(o=>{
-    const e=new THREE.Mesh(EG.eye,eyeM);e.position.set(o,0.06,0.27);head.add(e);
-  });
-  const jawM=new THREE.MeshStandardMaterial({color:0x2a1210,roughness:.9});
-  const jaw=new THREE.Mesh(EG.jaw,jawM);
-  jaw.position.set(0,-0.16,0.24);head.add(jaw);
+  head.add(new THREE.Mesh(EG.eyes,eyeM));
+  const faceM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0});
+  head.add(new THREE.Mesh(EG.face,faceM));
 
   const arms=[-1,1].map(s=>{
-    const a=new THREE.Mesh(EG.arm,shirt);
+    const a=new THREE.Mesh(EG.arm,type==='conductor'?pants:shirt);   // plain sleeves, no buttons
     a.position.set(s*0.58,2.02,0);
-    const h=new THREE.Mesh(EG.hand,skin);h.position.y=-0.98;a.add(h);
+    a.add(new THREE.Mesh(EG.hand,skin));
     g.add(a);return a;
   });
   const legs=[-1,1].map(s=>{
@@ -2469,12 +2684,15 @@ function makeZombie(type){
     legs[0].position.set(-0.20,0.34,-0.30);legs[1].position.set(0.20,0.34,-0.30);
     legs[0].rotation.x=legs[1].rotation.x=1.35;
   }
-  if(type!=='runner'&&type!=='crawler'&&Math.random()<0.6){
-    const hm=pick(hatMats);
-    const hat=new THREE.Mesh(EG.hat,hm);hat.position.set(0,2.62,-0.02);g.add(hat);
-    const brim=new THREE.Mesh(EG.brim,hm);brim.position.set(0,2.55,0.06);g.add(brim);
+  /* Build is the long-range tell: runners are rangy, brutes are all shoulder. */
+  if(type==='runner'){torso.scale.set(0.84,1,0.84);arms.forEach((a,i)=>{a.position.x=(i?1:-1)*0.50;a.scale.set(0.84,1.06,0.84);});}
+  if(type==='brute'){torso.scale.set(1.16,1,1.24);arms.forEach((a,i)=>{a.position.x=(i?1:-1)*0.68;a.scale.set(1.34,1.04,1.34);});}
+  const mats=[skin,shirt,pants,eyeM,faceM];
+  if(type==='conductor')head.add(new THREE.Mesh(EG.cap,faceM));
+  else if(type!=='runner'&&type!=='crawler'&&Math.random()<0.6){
+    const hm=pick(hatMats).clone();          // own copy, so it fades out with the body
+    mats.push(hm);head.add(new THREE.Mesh(EG.helmet,hm));
   }
-  const mats=[skin,shirt,pants,eyeM,jawM];
   return {g,torso,head,arms,legs,mats};
 }
 
@@ -2490,7 +2708,8 @@ function spawnZombie(type,x,y,z,opts){
     runner:{hp:66 ,spd:3.35,scale:0.82,dmg:6,reach:1.85,pts:150,gap:0.85,wind:0.18},
     crawler:{hp:58,spd:2.55,scale:0.95,dmg:9,reach:1.60,pts:180,gap:0.95,wind:0.18},
     brute :{hp:420,spd:1.15,scale:1.32,dmg:18,reach:2.35,pts:400,gap:1.35,wind:0.34},
-    conductor:{hp:750,spd:1.0,scale:1.85,dmg:24,reach:2.7,pts:1500,gap:1.20,wind:0.34}
+    /* 1.68 is the tallest that clears the 4.6m ceiling with the cap on. */
+    conductor:{hp:750,spd:1.0,scale:1.68,dmg:24,reach:2.7,pts:1500,gap:1.20,wind:0.34}
   }[type];
   const crawl=(type==='crawler');
   const hpScale=(1+(waveNum-1)*0.11)*Math.pow(1.30,ngP)*(casual?0.8:1);
@@ -2580,7 +2799,7 @@ function damageEnemy(e,amount,head,dir){
   return false;
 }
 
-function killEnemy(e,head,dir){
+function killEnemy(e,head,dir,byTrain){
   e.dead=true;e.deadT=0;
   e.fallDir=(Math.random()<0.5?1:-1);
   stats.kills++;waveKills++;score+=e.pts*(head?1.5:1);
@@ -2593,7 +2812,7 @@ function killEnemy(e,head,dir){
   if(player.hp<(casual?75:62)&&
      (e.type==='conductor'||e.type==='brute'||Math.random()<0.07)) dropMed(e.pos.clone());
   hudKills();
-  hitMark(true);
+  if(!byTrain)hitMark(true);
   if(head&&e.type!=='brute')showHS('HEADSHOT +'+Math.round(e.pts*1.5));
 }
 
@@ -2609,6 +2828,12 @@ function updateEnemies(dt){
       const t=Math.min(1,e.deadT/0.55);
       if(e.crawl)e.g.rotation.z=e.fallDir*0.85*(t*t*(3-2*t));
       else e.g.rotation.x=e.fallDir*(Math.PI/2)*(t*t*(3-2*t));
+      if(e.fling){                             // carried off down the track
+        e.pos.z=clamp(e.pos.z+e.fling*dt,Z_MIN+0.5,Z_MAX-0.5);e.fling*=Math.exp(-3*dt);
+        e.pos.x=lerp(e.pos.x,R_NEAR,Math.min(1,dt*7));
+        e.pos.y=lerp(e.pos.y,BED,Math.min(1,dt*3));
+        e.g.position.x=e.pos.x;e.g.position.z=e.pos.z;
+      }
       e.g.position.y=e.pos.y+Math.sin(t*Math.PI)*0.15;
       if(e.deadT>2.6){
         const f=clamp(1-(e.deadT-2.6)/1.6,0,1);
@@ -2961,7 +3186,7 @@ function setPrestigeLine(){
 const $=id=>document.getElementById(id);
 const elHud=$('hud'), elHP=$('hpFill'), elHPn=$('hpNum'), elAmmo=$('ammoN'),
       elWName=$('wName'), elReload=$('reloadTag'), elWtT=$('wtTitle'), elWtS=$('wtSub'),
-      elBanner=$('banner'), elBT=$('bTitle'), elBS=$('bSub'), elScore=$('scK'),
+      elBanner=$('banner'), elBT=$('bTitle'), elBS=$('bSub'), elScore=$('scK'), elKills=$('scL'),
       elDmg=$('dmg'), elLow=$('lowhp'), elHM=$('hm'), elScreens=$('screens'),
       elPanel=$('panel'), elFlash=$('flash'), elHS=$('hspop'),
       chUp=document.querySelector('#ch .up'), chDn=document.querySelector('#ch .dn'),
@@ -2991,7 +3216,11 @@ function hudHP(){
   elHPn.textContent=Math.ceil(h);
   elLow.style.opacity=h<35?(1-h/35)*0.9:0;
 }
-function hudKills(){ elScore.textContent=stats.kills; }
+/* The record is a score, so the score is what the player watches. */
+function hudKills(){
+  elScore.textContent=score.toLocaleString();
+  elKills.textContent=stats.kills+(stats.kills===1?' KILL':' KILLS');
+}
 function topWave(sub){
   elWtT.textContent=waveNum>0?('WAVE '+waveNum):'ASHWORTH ST';
   elWtS.textContent=sub;
@@ -3008,9 +3237,9 @@ function hitMark(kill){
   hmT=kill?0.28:0.16;
 }
 let hsT=0;
-function showHS(text){
+function showHS(text,dur){
   elHS.textContent=text;
-  elHS.classList.add('on');hsT=0.9;
+  elHS.classList.add('on');hsT=dur||0.9;
 }
 
 /* ============================================================== SHOOTING */
@@ -3031,7 +3260,9 @@ function fire(){
   if(w.reloading>0||w.cool>0||w.pumping>0)return;
   if(w.ammo<=0){SFX.dry();w.cool=0.28;if(w.reserve>0)startReload();return;}
 
-  w.ammo--;w.cool=60/d.rpm;
+  /* Carry the overshoot. Dropping it rounded every shot up to a whole frame, so
+     the SMG fired 600 rpm at 30Hz, 720 at 60Hz and 800 at 120Hz. */
+  w.ammo--;w.cool=Math.max(w.cool,-0.05)+60/d.rpm;
   if(d.key==='shotgun')w.pumping=0.42;
   w.bloom=Math.min(0.03,w.bloom+(d.key==='shotgun'?0.02:0.006));
 
@@ -3087,7 +3318,7 @@ function fire(){
       else{_n.copy(_dir).negate();}
       sparkBurst(_end.x,_end.y,_end.z,randi(3,7),_n.x,_n.y,_n.z);
       smokePuff(_end.x+_n.x*0.1,_end.y+_n.y*0.1,_end.z+_n.z*0.1,0.35);
-      addDecal(_end,_n,rand(0.14,0.24),holeMat);
+      if(!h.object.userData.dyn)addDecal(_end,_n,rand(0.14,0.24),holeMat);   // trains leave; holes would hang in the air
       if(Math.random()<0.6)SFX.impact(_end,false);
     } else {
       _end.copy(_o).addScaledVector(_dir,110);
@@ -3132,7 +3363,7 @@ function switchWeapon(k){
   weapons[curWeapon].reloading=0;
   curWeapon=k;
   const w=weapons[k];
-  w.holder.visible=true;w.raise=1;w.cool=0.25;
+  w.holder.visible=true;w.raise=1;w.cool=Math.max(w.cool,0.25);   // swapping is not a pump cancel
   SFX.reload('in');
   hudAmmo();
 }
@@ -3141,8 +3372,8 @@ let lastGap=-1;
 function updateWeapon(dt){
   for(const k in weapons){
     const w=weapons[k],d=w.def;
-    if(k!==curWeapon)continue;
     if(w.cool>0)w.cool-=dt;
+    if(k!==curWeapon)continue;
     if(w.pumping>0){
       w.pumping-=dt;
       if(w.built.pump){
@@ -3191,8 +3422,9 @@ function updateWeapon(dt){
     const gap=Math.round(8+w.bloom*260);
     if(gap!==lastGap){
       lastGap=gap;
-      chUp.style.top=(-gap-8)+'px';chDn.style.top=gap+'px';
-      chLf.style.left=(-gap-8)+'px';chRt.style.left=gap+'px';
+      /* #ch is a 34px box centred on the aim point, so its middle is 17, not 0. */
+      chUp.style.top=chLf.style.left=(17-gap-8)+'px';
+      chDn.style.top=chRt.style.left=(17+gap)+'px';
     }
   }
   muzzleLight.intensity*=Math.pow(0.0000015,dt);
@@ -3530,7 +3762,9 @@ function clearHeldInput(){
 }
 function requestLook(){
   if(touchMode||pointerLocked)return;
-  if(fallbackLook||!canvasEl.requestPointerLock){fallbackLook=true;return;}
+  /* Keep asking even in fallback. Browsers refuse a re-lock for about a second
+     after ESC, and one refusal used to cost mouse-look until a reload. */
+  if(!canvasEl.requestPointerLock){fallbackLook=true;return;}
   const fallback=()=>{if(gameState==='playing')fallbackLook=true;};
   try{
     const p=canvasEl.requestPointerLock();
@@ -3551,7 +3785,14 @@ document.addEventListener('mousemove',e=>{
 });
 document.addEventListener('pointerlockchange',()=>{
   pointerLocked=(document.pointerLockElement===canvasEl);
-  if(!pointerLocked&&gameState==='playing'&&!fallbackLook)suspend();
+  if(pointerLocked){fallbackLook=false;fbX=fbY=0;}
+  if(pointerLocked||gameState!=='playing'||fallbackLook)return;
+  /* ESC under pointer lock never reaches keydown: the browser eats it and drops
+     the lock. Still focused means the player asked, so it costs a pause like
+     the touch button does. Losing the window as well is an interruption. */
+  if(document.hidden||!document.hasFocus()){suspend();return;}
+  pause();
+  if(gameState==='playing')requestLook();   // denied: the run goes on, mouse steers until a click re-locks
 });
 canvasEl.addEventListener('pointerdown',()=>{
   if(gameState==='playing')requestLook();
@@ -3808,7 +4049,7 @@ function pause(){
   if(pausesLeft<=0){
     /* Spent ration. Say so where every other event is said, and keep the run
        alive — the horde does not stop because the player is out of breath. */
-    showBanner('PAUSE DENIED','NO PAUSES LEFT THIS WAVE',1.8);
+    showBanner('PAUSE DENIED',touchMode||pointerLocked||fallbackLook?'NO PAUSES LEFT THIS WAVE':'NO PAUSES LEFT · CLICK TO AIM',1.8);
     return;
   }
   pausesLeft--;
@@ -3824,25 +4065,28 @@ function pause(){
   pauseT=PAUSE_HOLD;pauseShown=PAUSE_HOLD;
 }
 function suspend(){
+  const spent=gameState==='paused';
   clearHeldInput();
+  if(document.hidden)SFX.suspend();   // menus and score screens hum too; the next tap resumes it
   if(gameState!=='playing'&&gameState!=='paused')return;
   gameState='suspended';SFX.suspend();
   elScreens.classList.remove('hide');
   setPanel('<div class="kicker">ASHWORTH ST</div><h1>RUN HELD</h1><div class="rule"></div>'+
     '<p class="sub">Your controls were interrupted. The station is waiting.</p>'+
-    '<div class="note">NO TACTICAL PAUSE SPENT</div>'+
+    (spent?'':'<div class="note">NO TACTICAL PAUSE SPENT</div>')+
     '<button type="button" class="cta" id="cta">RESUME</button>'+
     '<button type="button" class="quitline" id="quitBtn">QUIT TO TITLE</button>'+comfortControls());
   if(document.exitPointerLock)document.exitPointerLock();
 }
 function resume(fromGesture=false){
   if(gameState!=='paused'&&gameState!=='suspended')return;
-  if(document.hidden||!document.hasFocus()||(!fromGesture&&!touchMode&&!fallbackLook&&!pointerLocked)){
-    suspend();return;
-  }
+  if(document.hidden||!document.hasFocus()){suspend();return;}
   clearHeldInput();last=performance.now();fpsAcc=0;fpsN=0;
   gameState='playing';elScreens.classList.add('hide');elHud.classList.add('on');
-  if(fromGesture)requestLook();
+  /* The countdown ends the pause on desktop too. Without a click the browser may
+     refuse the lock; requestLook then steers by mouse position until one. */
+  if(!fromGesture&&!touchMode&&!pointerLocked&&!fallbackLook)showBanner('MOVE','CLICK TO AIM',1.8);
+  requestLook();
 }
 /* One place to record a finished run. Guarded, so a weaker run can no longer
    overwrite the best — the old code reassigned bestRun unconditionally and then
@@ -3938,7 +4182,8 @@ function startGame(){
   }
   curWeapon='pistol';
   trainState.mode='away';trainState.z=-120;trainState.doorOpen=0;train.visible=false;
-  express.state='idle';express.g.visible=false;express.light.intensity=0;
+  train.position.z=-120;   // raycasts ignore visibility: a hidden train at the platform still stops bullets
+  resetExpress();
   wave.state='intermission';wave.t=4.5;wave.queue=0;wave.composition.length=0;
   hudAmmo();hudHP();hudKills();topWave('STAND BY');
   gameState='playing';
@@ -3984,6 +4229,7 @@ function frame(now){
     updateEnemies(dt);
     updateWaves(dt);
     updateTrain(dt);
+    updateExpress(dt);          // it kills now, so it holds its breath with everyone else
     updatePickups(dt);
     runT+=dt;
     updateRats(dt);
@@ -4003,7 +4249,6 @@ function frame(now){
     }
     if(pauseT<=0)resume();
   }
-  updateExpress(dt);
   updateTracers(dt);updateParticles(dt);updateSmoke(dt);updateShells(dt);
   updateLightPool(dt,camera.position);
   updatePoolGlow(dt);
@@ -4039,6 +4284,18 @@ train.traverse(o=>{o.userData.dyn=true;});
 trainDoors.forEach(d=>{d.L.userData.dyn=true;d.R.userData.dyn=true;});
 world.updateMatrixWorld(true);
 world.traverse(o=>{if(!o.userData.dyn)o.matrixAutoUpdate=false;});
+
+/* Three builds a shader per light count, and programs die with their last
+   material. The first train, the first express and the first corpse each used to
+   compile mid-fight. Two hidden zombies (one solid, one fading) hold the
+   programs, and every light combination is compiled here instead. */
+for(const fading of [false,true]){
+  const z=makeZombie('brute');z.g.visible=false;scene.add(z.g);
+  if(fading)z.mats.forEach(m=>{m.transparent=true;});
+}
+for(const t of [true,false])for(const x of [true,false]){
+  train.visible=t;express.g.visible=x;renderer.compile(scene,camera);
+}
 
 hudAmmo();hudHP();hudKills();
 loadSave();setPrestigeLine();syncComfort();

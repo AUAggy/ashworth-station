@@ -367,14 +367,14 @@ add('refined weapons preserve attachment markers and keep pump ribs on the pump'
 });
 const released={aiming:false,firing:false,keys:false,lookDX:0,lookDY:0,fbX:0,fbY:0,
   touch:{joyId:-1,joyOn:false,joyX:0,joyZ:0,joyMag:0,lookId:-1,fire:false,jump:false}};
-for(const touch of [false,true])for(const event of ['blur','pagehide','hidden','resize','lost-lock'])for(const paused of (event==='lost-lock'?[false]:[false,true]))for(const ration of [0,3])
+for(const touch of [false,true])for(const event of ['blur','pagehide','hidden','resize',...(touch?[]:['lost-lock'])])for(const paused of (event==='lost-lock'?[false]:[false,true]))for(const ration of [0,3])
   add(`safe lifecycle ${event}: ${touch?'touch':'desktop'}, ${paused?'paused':'playing'}, ration ${ration}`, {touch,controlledLifecycle:true}, async page=>{
     const result=await evaluate(page,({event,paused,ration,touch})=>{
       __test.startGame();__test.setup({fallbackLook:true,pausesLeft:3});
       __test.spawnZombie('runner',0,0,29,{});if(paused)__test.pause();
       __test.setup({pausesLeft:ration});__test.dirty();
-      // Lost-lock needs a previously locked desktop; touch receives the same lifecycle notification.
-      if(event==='lost-lock'){__test.setup({fallbackLook:false,pointerLocked:true});__environment.lock=null;document.dispatchEvent(new Event('pointerlockchange'));}
+      // The window went away and took the lock with it. Losing only the lock is ESC; see below.
+      if(event==='lost-lock'){__environment.focused=false;__test.setup({fallbackLook:false,pointerLocked:true});__environment.lock=null;document.dispatchEvent(new Event('pointerlockchange'));}
       if(event==='blur'){__environment.focused=false;window.dispatchEvent(new Event('blur'));}
       if(event==='hidden'){__environment.hidden=true;document.dispatchEvent(new Event('visibilitychange'));}
       if(event==='pagehide')window.dispatchEvent(new Event('pagehide'));
@@ -402,25 +402,29 @@ add('suspend API only transitions playing/paused and never spends or resets rati
     assert.equal(result.gameState,['playing','paused'].includes(state)?'suspended':state);assert.equal(result.pausesLeft,0);
   }
 });
-for(const blocked of ['hidden','unfocused','missing-lock'])add(`automatic resume blocks ${blocked} combat`, {controlledLifecycle:true}, async page=>{
+for(const blocked of ['hidden','unfocused'])add(`automatic resume blocks ${blocked} combat`, {controlledLifecycle:true}, async page=>{
   const result=await evaluate(page,blocked=>{
-    __test.startGame();__test.setup({fallbackLook:blocked!=='missing-lock'});__test.pause();const ration=__test.state.pausesLeft;
+    __test.startGame();__test.setup({fallbackLook:true});__test.pause();const ration=__test.state.pausesLeft;
     __environment.hidden=blocked==='hidden';__environment.focused=blocked!=='unfocused';__test.resume();
     const before=__test.frozen();__test.advance(4);return {state:__test.state.gameState,ration:__test.state.pausesLeft,spent:ration,before,after:__test.frozen()};
   },blocked);
   assert.equal(result.state,'suspended');assert.equal(result.ration,result.spent);assert.deepEqual(result.after,result.before);
 });
-add('tactical pause releases its own desktop lock; missing-lock countdown safely suspends', {controlledLifecycle:true}, async page=>{
-  const result=await evaluate(page,()=>{
-    __test.startGame();__test.dirty();__environment.lock=document.getElementById('c');
-    __test.setup({pointerLocked:true,fallbackLook:false,pausesLeft:3});__test.pause();
-    const initial={state:__test.state.gameState,ration:__test.state.pausesLeft,held:__test.held()},frozen=__test.frozen();
-    __test.advance(2.8);const early=__test.state.gameState;
-    __test.advance(.3);const after={state:__test.state.gameState,ration:__test.state.pausesLeft};
-    __test.advance(4);return {initial,early,after,frozen,later:__test.frozen()};
-  });
-  assert.deepEqual(result.initial,{state:'paused',ration:2,held:released});assert.equal(result.early,'paused');
-  assert.deepEqual(result.after,{state:'suspended',ration:2});assert.deepEqual(result.later,result.frozen);
+add('desktop ESC spends a pause, auto-resumes at 3s, and is denied once spent', {controlledLifecycle:true,pointerLockReject:true}, async page=>{
+  const esc=()=>evaluate(page,()=>{
+    __test.setup({pointerLocked:true,fallbackLook:false});__environment.lock=null;
+    document.dispatchEvent(new Event('pointerlockchange'));return {state:__test.state.gameState,left:__test.state.pausesLeft,held:__test.held()};});
+  await evaluate(page,()=>{__test.startGame();__test.dirty();});
+  for(const left of [2,1,0]){
+    assert.deepEqual(await esc(),{state:'paused',left,held:released});
+    const r=await evaluate(page,()=>{const f=__test.frozen();__test.advance(2.8);
+      const early=__test.state.gameState,same=JSON.stringify(f)===JSON.stringify(__test.frozen());
+      __test.advance(.3);return {early,same,state:__test.state.gameState};});
+    assert.deepEqual(r,{early:'paused',same:true,state:'playing'});
+  }
+  const denied=await esc();assert.equal(denied.state,'playing');assert.equal(denied.left,0);
+  assert.equal(await page.locator('#bTitle').textContent(),'PAUSE DENIED');
+  await page.waitForFunction(()=>__test.state.fallbackLook);   // never left without a way to aim
 });
 for(const touch of [false,true])add(`normal tactical pause auto-resumes at 3s once: ${touch?'touch':'fallback'}`, {touch,controlledLifecycle:true}, async page=>{
   const result=await evaluate(page,()=>{
@@ -656,7 +660,7 @@ add('actual kill-expiry-redeploy disposes owned materials once, not shared geome
   const result=await evaluate(page,()=>{
     __test.startGame();__test.updatePlayer(0);__test.render();
     const materials=[],geometries=new Map(),counts=[];
-    for(let cycle=0;cycle<3;cycle++){
+    for(let cycle=0;cycle<5;cycle++){
       const actors=['walker','runner','crawler','brute','conductor'].map((type,i)=>__test.spawnZombie(type,(i-2)*1.5,0,20,{}));
       for(const e of actors){
         for(const m of [...e.refs.mats,e.shadow.material]){
@@ -674,10 +678,10 @@ add('actual kill-expiry-redeploy disposes owned materials once, not shared geome
     }
     return {materials,geometries:[...geometries.values()],counts};
   });
-  assert.equal(result.materials.length,90);
+  assert.ok(result.materials.length>=150);   // 6 each, plus one per hard hat worn
   for(const row of result.materials)assert.equal(row.disposed,1,JSON.stringify(row));
   for(const row of result.geometries)assert.equal(row.disposed,0,JSON.stringify(row));
-  for(const field of ['geometries','textures','programs'])assert.ok(result.counts.at(-1)[field]<=result.counts[0][field]+1);
+  for(const field of ['geometries','textures','programs'])assert.ok(result.counts.at(-1)[field]<=result.counts[2][field]+1,`${field}: ${result.counts.map(c=>c[field])}`);   // shared shapes upload on first use
 });
 add('recipes match wave queue for EASY/HERO and NG+ levels', {}, async page => {
   const recipes=await evaluate(page, () => {
@@ -770,6 +774,92 @@ if(process.argv.includes('--capture')) add('capture seeded scene and raw pre-cla
   }));
   metrics.seed=1984;metrics.commit=process.env.ASHWORTH_CAPTURE_LABEL||'label-unset';metrics.note='Raw wall-clock RAF intervals; desktop headless, not mobile thermal evidence.';
   await writeFile(join(directory,'performance.json'),JSON.stringify(metrics,null,2));console.log(`  artifacts: ${directory}`);
+});
+add('redeploy mid-wave leaves no invisible train blocking shots', {}, async page=>{
+  const r=await evaluate(page,()=>{
+    const t=__test;t.startGame();const ray=()=>t.wallRay([0,1.68,0],[-1,-.1,0])[0].distance,fresh=ray();
+    t.trainState.mode='open';t.trainState.z=-1.5;t.updateTrain(.016);const parked=ray();
+    t.gameOver();t.startGame();t.updateTrain(.016);return {fresh,parked,after:ray()};
+  });
+  assert.ok(r.parked<r.fresh-1,'parked train should block');assert.equal(r.after,r.fresh);
+});
+add('one refused pointer lock does not cost mouse-look for the session', {controlledLifecycle:true}, async page=>{
+  await evaluate(page,()=>{let n=0;HTMLCanvasElement.prototype.requestPointerLock=function(){
+    if(++n===2)return Promise.reject(new DOMException('exited too recently','SecurityError'));
+    __environment.lock=this;document.dispatchEvent(new Event('pointerlockchange'));return Promise.resolve();};});
+  await page.getByRole('button',{name:/DEPLOY/}).click();
+  await evaluate(page,()=>document.exitPointerLock());
+  await page.getByRole('button',{name:/^RESUME$/i}).click();await page.waitForFunction(()=>__test.state.fallbackLook);
+  await page.mouse.click(640,300);
+  const s=await evaluate(page,()=>__test.state);
+  assert.equal(s.gameState,'playing');assert.equal(s.pointerLocked,true);assert.equal(s.fallbackLook,false);
+});
+add('fire rate matches WDEF at every refresh rate; swapping does not cancel the pump', {}, async page=>{
+  const r=await evaluate(page,()=>{
+    const t=__test,rates=[];
+    for(const hz of [30,60,144])for(const k of ['pistol','smg']){
+      t.startGame();t.switchWeapon(k);const w=t.weapons[k];w.cool=0;w.ammo=1e6;
+      for(let i=0;i<hz*20;i++){t.fire();t.updateWeapon(1/hz);}
+      rates.push({k,hz,rpm:(1e6-w.ammo)*3,want:w.def.rpm});
+    }
+    t.startGame();t.switchWeapon('shotgun');const w=t.weapons.shotgun;w.cool=0;t.fire();
+    t.switchWeapon('pistol');t.switchWeapon('shotgun');let s=0;
+    while(w.ammo===5&&s<3){t.updateWeapon(1/120);s+=1/120;t.fire();}
+    return {rates,swap:s};
+  });
+  for(const x of r.rates)assert.ok(Math.abs(x.rpm/x.want-1)<.02,JSON.stringify(x));
+  assert.ok(r.swap>.75,`pump cancelled in ${r.swap}s`);
+});
+add('crosshair is centred on the aim point', {}, async page=>{
+  const c=await evaluate(page,()=>{__test.startGame();__test.updateWeapon(1/60);
+    const b=s=>document.querySelector('#ch .'+s).getBoundingClientRect();
+    return {x:(b('lf').left+b('rt').right)/2-innerWidth/2,y:(b('up').top+b('dn').bottom)/2-innerHeight/2};});
+  assert.ok(Math.abs(c.x)<=1&&Math.abs(c.y)<=1,JSON.stringify(c));
+});
+add('first train, express, zombies and corpses compile no shaders mid-fight', {}, async page=>{
+  const r=await evaluate(page,()=>{
+    const t=__test;t.startGame();t.render();const before=t.memory().programs;
+    for(const k of ['walker','runner','crawler','brute','conductor'])for(let i=0;i<4;i++)t.spawnZombie(k,i-2,0,20,{});
+    t.dropAmmo({x:0,z:24});t.dropMed({x:1,z:24});t.render();
+    t.train.visible=true;t.render();t.enemies.slice().forEach(e=>t.killEnemy(e,false));t.render();
+    return {before,after:t.memory().programs};
+  });
+  assert.equal(r.after,r.before);
+});
+for(const dir of [-1,1])add(`express sweeps the yellow line and trackbed only, direction ${dir}`, {}, async page=>{
+  const r=await evaluate(page,dir=>{
+    const t=__test;t.startGame();t.player.pos.set(6,1.68,0);const hp=t.player.hp;
+    const at={pit:[8.4,-1.25],line:[5.6,0],centre:[3.5,0],far:[-5.6,0],farPit:[-8.4,-1.25]},z={};let i=0;
+    for(const k in at)z[k]=t.spawnZombie('brute',at[k][0],at[k][1],i++*4-8,{});
+    z.boss=t.spawnZombie('conductor',5.6,0,20,{});
+    t.expressPass();t.express.dir=dir;
+    const label=document.getElementById('hspop').textContent;
+    const lit=t.express.light.parent===t.express.g;
+    t.updateExpress(2.9);const warned=t.enemies.every(e=>!e.dead)&&!t.express.g.visible;
+    for(let n=0;n<400;n++)t.updateExpress(1/60);
+    return {label,warned,lit,state:t.express.state,hurt:hp-t.player.hp,boss:z.boss.hp/z.boss.max,
+      dead:Object.keys(z).filter(k=>z[k].dead),kills:t.stats.kills,hud:document.getElementById('score').textContent};
+  },dir);
+  assert.deepEqual(r,{label:'EXPRESS COMING',warned:true,lit:true,state:'idle',hurt:0,boss:.5,dead:['pit','line'],kills:2,hud:'8002 KILLS'});
+});
+add('express freezes with a pause and is cleared by redeploy', {}, async page=>{
+  const r=await evaluate(page,()=>{
+    const t=__test;t.startGame();t.setup({fallbackLook:true});t.expressPass();t.advance(4);const a=t.express.z;
+    t.pause();t.advance(1);const b=t.express.z;t.gameOver();t.startGame();
+    return {moved:Math.abs(a)<130,frozen:a===b,state:t.express.state,ray:t.wallRay([0,1,0],[1,0,0])[0].distance};
+  });
+  assert.equal(r.moved,true);assert.equal(r.frozen,true);assert.equal(r.state,'idle');assert.ok(r.ray>14,'parked express blocks shots');
+});
+for(const [width,height] of [[844,390],[667,375],[390,844],[360,740],[1024,768]])add(`touch HUD has no overlapping controls at ${width}x${height}`, {touch:true,viewport:{width,height}}, async page=>{
+  const hits=await evaluate(page,()=>{
+    __test.startGame();
+    const ids=['fireBtn','jumpBtn','flipBtn','reloadBtn','pauseBtn','ammoWrap','score','hpWrap'];
+    const box=ids.map(id=>[id,document.getElementById(id).getBoundingClientRect()]),out=[];
+    for(let i=0;i<box.length;i++)for(let j=i+1;j<box.length;j++){const [a,p]=box[i],[b,q]=box[j];
+      if(p.left<q.right-1&&q.left<p.right-1&&p.top<q.bottom-1&&q.top<p.bottom-1)out.push(a+'/'+b);}
+    return out;
+  });
+  assert.deepEqual(hits,[]);
 });
 const only = process.argv.find(arg=>arg.startsWith('--only='))?.slice(7);
 const selected = only ? cases.filter(([name])=>new RegExp(only,'i').test(name)) : cases;
