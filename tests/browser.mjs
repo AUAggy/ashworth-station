@@ -457,6 +457,7 @@ for(const gesture of ['mouse','touch','keyboard'])for(const intent of ['resume',
       }
     }
   });
+const NEW_PREFS={brighter:false,highlight:false,look:'med'};
 for(const [name,reducedMotion,savedPrefs,expected] of [
   ['default normal','no-preference',undefined,{muted:false,reducedEffects:false}],
   ['default reduced motion','reduce',undefined,{muted:false,reducedEffects:true}],
@@ -465,7 +466,7 @@ for(const [name,reducedMotion,savedPrefs,expected] of [
   ['malformed','reduce','{bad json',{muted:false,reducedEffects:true}],
   ['invalid types','no-preference',{muted:'yes',reducedEffects:1},{muted:false,reducedEffects:false}]
 ])add(`comfort preferences: ${name}`, {reducedMotion,savedPrefs}, async page=>{
-  const prefs=await evaluate(page,()=>__test.prefs);pending(prefs,'prefs / ashworthPrefs');assert.deepEqual(prefs,expected);
+  const prefs=await evaluate(page,()=>__test.prefs);pending(prefs,'prefs / ashworthPrefs');assert.deepEqual(prefs,{...NEW_PREFS,...expected});
   for(const [label,id,key] of [['MUTE SOUND','muteBtn','muted'],['REDUCED EFFECTS','effectsBtn','reducedEffects']]){
     const button=page.getByRole('button',{name:label,exact:true});assert.equal(await button.count(),1);
     assert.equal(await button.getAttribute('id'),id);assert.equal(await button.getAttribute('aria-pressed'),String(expected[key]));
@@ -481,10 +482,10 @@ add('comfort controls on menu/pause/suspension persist through reload and blocke
     }
   }
   await page.getByRole('button',{name:'MUTE SOUND',exact:true}).click();await page.getByRole('button',{name:'REDUCED EFFECTS',exact:true}).click();
-  assert.deepEqual(await evaluate(page,()=>JSON.parse(localStorage.getItem('ashworthPrefs'))),{muted:true,reducedEffects:true});
+  assert.deepEqual(await evaluate(page,()=>JSON.parse(localStorage.getItem('ashworthPrefs'))),{...NEW_PREFS,muted:true,reducedEffects:true});
   // Init script does not re-seed preferences, so this reload tests actual persistence.
   await page.reload();await page.waitForFunction(()=>!!window.__test);
-  assert.deepEqual(await evaluate(page,()=>__test.prefs),{muted:true,reducedEffects:true});
+  assert.deepEqual(await evaluate(page,()=>__test.prefs),{...NEW_PREFS,muted:true,reducedEffects:true});
   await evaluate(page,()=>{Storage.prototype.setItem=()=>{throw new Error('blocked storage');};});
   await page.getByRole('button',{name:'MUTE SOUND',exact:true}).click();assert.equal(await evaluate(page,()=>__test.prefs.muted),false);
 });
@@ -539,7 +540,7 @@ add('comfort preferences tolerate storage disabled before boot', {storageDisable
   pending(await evaluate(page,()=>__test.prefs),'prefs / ashworthPrefs');
   await page.getByRole('button',{name:'MUTE SOUND',exact:true}).click();
   await page.getByRole('button',{name:'REDUCED EFFECTS',exact:true}).click();
-  assert.deepEqual(await evaluate(page,()=>__test.prefs),{muted:true,reducedEffects:true});
+  assert.deepEqual(await evaluate(page,()=>__test.prefs),{...NEW_PREFS,muted:true,reducedEffects:true});
   await evaluate(page,()=>{__test.startGame();__test.gameOver();});
 });
 add('comfort reduced effects disables grain/flicker/white flash, not damage/enemy cues', {}, async page=>{
@@ -877,13 +878,74 @@ add('express freezes with a pause and is cleared by redeploy', {}, async page=>{
 for(const [width,height] of [[844,390],[667,375],[390,844],[360,740],[1024,768]])add(`touch HUD has no overlapping controls at ${width}x${height}`, {touch:true,viewport:{width,height}}, async page=>{
   const hits=await evaluate(page,()=>{
     __test.startGame();
-    const ids=['fireBtn','jumpBtn','flipBtn','reloadBtn','pauseBtn','ammoWrap','score','hpWrap'];
+    const ids=['fireBtn','jumpBtn','flipBtn','reloadBtn','pauseBtn','ammoWrap','score','hpWrap','callBtn'];
     const box=ids.map(id=>[id,document.getElementById(id).getBoundingClientRect()]),out=[];
     for(let i=0;i<box.length;i++)for(let j=i+1;j<box.length;j++){const [a,p]=box[i],[b,q]=box[j];
       if(p.left<q.right-1&&q.left<p.right-1&&p.top<q.bottom-1&&q.top<p.bottom-1)out.push(a+'/'+b);}
     return out;
   });
   assert.deepEqual(hits,[]);
+});
+add('brighter, highlight and look speed apply, persist and reject bad values', {savedPrefs:{brighter:true,look:'warp'}}, async page=>{
+  assert.deepEqual(await evaluate(page,()=>[__test.prefs.brighter,__test.prefs.look,__test.renderer.toneMappingExposure]),[true,'med',1.5]);
+  await page.locator('#lookBtn').click();await page.locator('#highlightBtn').click();await page.locator('#brightBtn').click();
+  assert.equal(await page.locator('#lookBtn').textContent(),'LOOK: HIGH');
+  const r=await evaluate(page,()=>{const t=__test;t.startGame();t.spawnZombie('walker',0,0,20);const e=t.enemies[0];
+    const lit=e.refs.mats[0].emissive.r;t.damageEnemy(e,1e4,false);
+    return {lit,exposure:t.renderer.toneMappingExposure,saved:JSON.parse(localStorage.getItem('ashworthPrefs'))};});
+  assert.ok(r.lit>.04);assert.equal(r.exposure,1.04);
+  assert.deepEqual([r.saved.brighter,r.saved.highlight,r.saved.look],[false,true,'high']);
+});
+add('upgrades: three distinct offers, one pick, each effect applies, caps hold, redeploy resets', {}, async page=>{
+  const r=await evaluate(page,()=>{const t=__test,out={};t.startGame();
+    const take=k=>{for(let i=0;i<400;i++){t.openOffer();if(t.offer.includes(k)){t.takeUpgrade(k);return true;}}return false;};
+    t.openOffer();out.distinct=new Set(t.offer).size;const [a,b]=t.offer;t.takeUpgrade(a);t.takeUpgrade(b);
+    out.onePick=t.offer===null&&(t.up[b]||0)===0;t.startGame();
+    out.mag0=t.magOf(t.weapons.pistol.def);take('mag');out.mag1=t.magOf(t.weapons.pistol.def);
+    take('hp');out.hp=[t.maxHP(),t.player.hp];
+    t.weapons.smg.reserve=0;take('ammo');out.ammo=t.weapons.smg.reserve;
+    take('dmg');take('dmg');out.capped=!take('dmg');
+    take('call');take('call');out.calls=t.calls;out.callCapped=!take('call');
+    t.startGame();out.reset=[t.calls,t.maxHP(),t.player.hp,t.up.dmg,t.offer];return out;});
+  assert.deepEqual(r,{distinct:3,onePick:true,mag0:15,mag1:19,hp:[120,120],ammo:500,capped:true,calls:2,callCapped:true,reset:[0,100,100,0,null]});
+});
+add('upgrade offer: appears after wave 1, not wave 2, and a missed pick is taken for the player', {}, async page=>{
+  const r=await evaluate(page,()=>{const t=__test,out=[];t.startGame();t.setup({fallbackLook:true});
+    for(const n of [1,2]){t.setup({waveNum:n});t.wave.state='fighting';t.wave.queue=0;t.clearEnemies();
+      let seen=false;const sum=()=>Object.values(t.up).reduce((a,b)=>a+b,0)+t.calls,before=sum();
+      for(let i=0;i<16;i++){t.player.hp=100;t.advance(1);seen||=!!t.offer;}
+      out.push([seen,sum()-before,t.offer]);}
+    return out;});
+  assert.deepEqual(r,[[true,1,null],[false,0,null]]);
+});
+add('points charge an express call without lowering score; E spends it; train kills do not charge', {}, async page=>{
+  await evaluate(page,()=>{const t=__test;t.startGame();t.setup({fallbackLook:true});});
+  await page.keyboard.press('e');
+  const a=await evaluate(page,()=>{const t=__test,idle=t.express.state;
+    t.spawnZombie('walker',0,0,20);t.damageEnemy(t.enemies[0],1e5,false);const s=t.score;
+    const before=t.calls;t.addCharge(1e5);return {idle,before,calls:t.calls,scored:s>0,same:t.score===s};});
+  assert.deepEqual(a,{idle:'idle',before:0,calls:1,scored:true,same:true});
+  await page.keyboard.press('e');
+  const b=await evaluate(page,()=>[__test.calls,__test.express.state!=='idle']);assert.deepEqual(b,[0,true]);
+  // Identical kills: a shot one moves the meter, a train one does not.
+  const w=await evaluate(page,()=>{const t=__test,meter=()=>document.getElementById('callF').style.width,out=[meter()];
+    for(const byTrain of [true,false]){t.spawnZombie('walker',0,0,20);t.killEnemy(t.enemies.at(-1),false,undefined,byTrain);out.push(meter());}
+    return out;});
+  assert.equal(w[0],w[1]);assert.notEqual(w[1],w[2]);
+  await evaluate(page,()=>__test.addCharge(1e5));await page.keyboard.press('e');
+  assert.equal(await evaluate(page,()=>__test.calls),1,'no second call while one is running');
+});
+for(const [width,height] of [[844,390],[667,375],[390,844],[360,740],[1024,768]])add(`touch: upgrade cards tap, fit and clear the controls at ${width}x${height}`, {touch:true,viewport:{width,height}}, async page=>{
+  const hits=await evaluate(page,()=>{__test.startGame();__test.openOffer();
+    const box=id=>document.getElementById(id).getBoundingClientRect(),o=box('offer'),out=[];
+    if(o.left<0||o.right>innerWidth||o.bottom>innerHeight)out.push('off screen');
+    for(const b of document.querySelectorAll('#offer button'))if(b.scrollWidth>b.clientWidth+1)out.push('clipped '+b.textContent);
+    for(const id of ['fireBtn','jumpBtn','flipBtn','reloadBtn','pauseBtn','score','hpWrap','callBtn','topHud']){if(!document.getElementById(id))continue;const q=box(id);
+      if(o.left<q.right-1&&q.left<o.right-1&&o.top<q.bottom-1&&q.top<o.bottom-1)out.push(id);}
+    return out;});
+  assert.deepEqual(hits,[]);
+  await page.locator('#offer button').nth(1).tap();
+  assert.equal(await evaluate(page,()=>__test.offer),null);
 });
 const only = process.argv.find(arg=>arg.startsWith('--only='))?.slice(7);
 const selected = only ? cases.filter(([name])=>new RegExp(only,'i').test(name)) : cases;

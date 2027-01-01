@@ -39,7 +39,7 @@ The target was smooth play on a phone, with controls a child could use and no se
 
 | Path | What it is |
 |---|---|
-| `index.html` | The game. 4,366 lines, 204 KB, one document. |
+| `index.html` | The game. 4,494 lines, 206 KB, one document. |
 | `vendor/` | Unmodified Three.js r170 (`three.module.min.js`, `RoomEnvironment.js`) + its MIT licence. |
 | `sw.js` | Service worker. Precaches the page and the engine for offline boot. |
 | `tests/` | Playwright browser suite, service-worker cases, fixed-budget render regression. |
@@ -207,6 +207,12 @@ Each zombie also rolls a 0.9×–1.12× speed jitter, so the same wave never mov
 Ordinary waves use a base spawn interval of `max(0.16, 0.80 − wave × 0.055)` seconds; the final wave uses 0.24 seconds. Each spawn delay is multiplied by a random factor between 0.7 and 1.35.
 
 **The express.** Every 13–25 seconds a train that does not stop runs the right-hand track. The horn and an on-screen warning come three seconds ahead. Its nose takes every zombie on or past the yellow line, and the trackbed stays deadly until the tail is through. Conductors lose half their health instead. It never hurts the player, and its kills score full points without the headshot bonus.
+
+**Upgrades.** After every odd wave, pick one of three for the rest of the run: keys 4, 5 and 6, or a tap. Nothing is spent, so the score stays the record. If the clock runs out, the first card is taken.
+
+**Calling the express.** Points from your own kills fill a meter, about one call a wave, two held at most. E or the gold button sends the train through. Its kills score but do not refill the meter.
+
+**Visibility and look speed.** BRIGHTER lifts exposure, HIGHLIGHT gives zombies a warm glow without extra draw calls, and LOOK sets mouse and touch speed. All three sit on the title, pause and suspend screens and are remembered.
 
 **Blackouts.** In waves 7 and 12 the mains fail for 20 seconds on HERO, 12 on EASY. Battery lamps and a raised ambient floor keep outlines visible, brighter on EASY. Clearing the wave early brings the lights back. Reduced effects swaps the stutter for a fade.
 
