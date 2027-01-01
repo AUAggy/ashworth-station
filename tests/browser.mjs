@@ -842,6 +842,30 @@ for(const dir of [-1,1])add(`express sweeps the yellow line and trackbed only, d
   },dir);
   assert.deepEqual(r,{label:'EXPRESS COMING',warned:true,lit:true,state:'idle',hurt:0,boss:.5,dead:['pit','line'],kills:2,hud:'8002 KILLS'});
 });
+for(const [casual,secs] of [[true,12],[false,20]])for(const reducedMotion of ['no-preference','reduce'])add(`blackout ${casual?'EASY':'HERO'}, motion ${reducedMotion}: dims, lasts ${secs}s, recovers, never strobes`, {reducedMotion}, async page=>{
+  const r=await evaluate(page,casual=>{
+    const t=__test,out={};t.startGame();t.setup({casual,waveNum:6});t.startWave();t.wave.state='spawning';
+    let dark=0,flips=0,rise=0,last=1,min=1,dir=-1;const hp=t.player.hp,mem=()=>{t.render();return t.memory().programs;};
+    const before=mem();
+    for(let i=0;i<60*40;i++){t.updateBlackout(1/60);const v=t.mains.on;min=Math.min(min,v);
+      if(t.blackout.state==='failing'&&v>last+.1)rise++;if(t.blackout.state==='dark')dark+=1/60;last=v;
+      if(i===60*10)out.programs=mem()-before;}
+    out.dark=dark;out.rise=rise;out.min=min;out.end=t.mains.on;out.state=t.blackout.state;
+    // Once per wave, never outside its waves, and gone on redeploy.
+    for(let i=0;i<600;i++)t.updateBlackout(1/60);out.again=t.blackout.state;
+    t.setup({waveNum:7});t.startWave();t.wave.state='spawning';for(let i=0;i<600;i++)t.updateBlackout(1/60);out.wave8=t.mains.on;
+    t.setup({waveNum:11});t.startWave();t.wave.state='spawning';for(let i=0;i<600;i++)t.updateBlackout(1/60);out.wave12=t.mains.on;
+    t.startGame();out.reset=t.mains.on;return out;
+  },casual);
+  assert.ok(Math.abs(r.dark-secs)<.1,JSON.stringify(r));assert.ok(r.rise<=(reducedMotion==='reduce'?0:1));
+  assert.deepEqual([r.min,r.end,r.state,r.again,r.wave8,r.wave12,r.reset,r.programs],[0,1,'idle','idle',1,0,1,0]);
+});
+add('clearing the wave early restores the lights', {}, async page=>{
+  const v=await evaluate(page,()=>{const t=__test;t.startGame();t.setup({waveNum:6});t.startWave();t.wave.state='spawning';
+    for(let i=0;i<480;i++)t.updateBlackout(1/60);const dark=t.mains.on;t.wave.state='intermission';
+    for(let i=0;i<90;i++)t.updateBlackout(1/60);return [dark,t.mains.on];});
+  assert.deepEqual(v,[0,1]);
+});
 add('express freezes with a pause and is cleared by redeploy', {}, async page=>{
   const r=await evaluate(page,()=>{
     const t=__test;t.startGame();t.setup({fallbackLook:true});t.expressPass();t.advance(4);const a=t.express.z;
