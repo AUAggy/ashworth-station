@@ -39,7 +39,7 @@ The target was smooth play on a phone, with controls a child could use and no se
 
 | Path | What it is |
 |---|---|
-| `index.html` | The game. 4,368 lines, 204 KB, one document. |
+| `index.html` | The game. 4,366 lines, 204 KB, one document. |
 | `vendor/` | Unmodified Three.js r170 (`three.module.min.js`, `RoomEnvironment.js`) + its MIT licence. |
 | `sw.js` | Service worker. Precaches the page and the engine for offline boot. |
 | `tests/` | Playwright browser suite, service-worker cases, fixed-budget render regression. |
