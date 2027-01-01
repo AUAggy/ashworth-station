@@ -14,7 +14,10 @@ async function harness() {
     if (!stores.has(name)) stores.set(name, new Map());
     const data = stores.get(name);
     return {
-      addAll: async assets => { for (const asset of assets) data.set(absolute(asset), `own:${asset}`); },
+      addAll: async assets => { for (const asset of assets) {
+        assert.equal(asset.cache, 'reload', 'precache must bypass the HTTP cache');
+        data.set(absolute(asset), `own:${asset.url}`);
+      } },
       match: async request => data.get(absolute(request)),
       put: async (request, response) => data.set(absolute(request), response)
     };
@@ -27,7 +30,7 @@ async function harness() {
     }
   };
   vm.runInNewContext(source, {
-    URL, caches, location: { origin, href: base + 'sw.js' },
+    URL, caches, Request: class { constructor(url, init) { this.url = url; this.cache = init?.cache; } }, location: { origin, href: base + 'sw.js' },
     self: { location: { origin, href: base + 'sw.js' }, registration: { scope: base },
       addEventListener: (name, fn) => { handlers[name] = fn; }, skipWaiting: async () => {}, clients: { claim: async () => {} } },
     fetch: async request => { network.push(absolute(request)); return { ok: true, clone() { return this; } }; }

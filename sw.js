@@ -5,7 +5,7 @@
 
    Bump CACHE whenever index.html or anything in vendor/ changes — the old
    cache is deleted on activate, so a stale engine can never outlive its page. */
-const CACHE = 'ashworth-v18';
+const CACHE = 'ashworth-v19';
 const PRECACHE = [
   './',
   './index.html',
@@ -16,7 +16,9 @@ const PRECACHE_URLS = new Set(PRECACHE.map(path => new URL(path, self.location.h
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
-    .then(c => c.addAll(PRECACHE))
+    /* 'reload' skips the HTTP cache: a page fetched minutes before a deploy
+       would otherwise be pinned here as the new version. */
+    .then(c => c.addAll(PRECACHE.map(url => new Request(url, { cache: 'reload' }))))
     .then(() => self.skipWaiting()));
 });
 

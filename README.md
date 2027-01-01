@@ -39,7 +39,7 @@ The target was smooth play on a phone, with controls a child could use and no se
 
 | Path | What it is |
 |---|---|
-| `index.html` | The game. 4,050 lines, 184 KB, one document. |
+| `index.html` | The game. 4,307 lines, 200 KB, one document. |
 | `vendor/` | Unmodified Three.js r170 (`three.module.min.js`, `RoomEnvironment.js`) + its MIT licence. |
 | `sw.js` | Service worker. Precaches the page and the engine for offline boot. |
 | `tests/` | Playwright browser suite, service-worker cases, fixed-budget render regression. |
@@ -184,7 +184,7 @@ The M9 is the skill weapon: one headshot kills a base walker (38 × 2.9 = 110.2 
 | Speed | 1.55 | 3.35 | 2.55 | 1.15 | 1.0 |
 | Damage | 7 | 6 | 9 | 18 | 24 |
 | Reach | 1.95 | 1.85 | 1.60 | 2.35 | 2.7 |
-| Scale | 0.92 | 0.82 | 0.95 | 1.32 | 1.85 |
+| Scale | 0.92 | 0.82 | 0.95 | 1.32 | 1.68 |
 | Points | 100 | 150 | 180 | 400 | 1500 |
 | Eye colour | yellow-green | green | cyan | orange | red |
 | Swing gap / windup | 1.05 / 0.24 | 0.85 / 0.18 | 0.95 / 0.18 | 1.35 / 0.34 | 1.20 / 0.34 |
@@ -205,6 +205,8 @@ Each zombie also rolls a 0.9×–1.12× speed jitter, so the same wave never mov
 **Waves.** HERO wave size is `min(44, 5 + round(wave × 3.1))`, with 36 enemies on the final wave. EASY uses 80% of that count, rounded to the nearest integer with a minimum of four; its final wave has 29 enemies. Runners and crawlers both join at wave 3, brutes at wave 5, conductors only on the last train. Composition is built as a counted list and then shuffled to keep each wave's mix consistent.
 
 Ordinary waves use a base spawn interval of `max(0.16, 0.80 − wave × 0.055)` seconds; the final wave uses 0.24 seconds. Each spawn delay is multiplied by a random factor between 0.7 and 1.35.
+
+**The express.** Every 13–25 seconds a train that does not stop runs the right-hand track. The horn and an on-screen warning come three seconds ahead. Its nose takes every zombie on or past the yellow line, and the trackbed stays deadly until the tail is through. Conductors lose half their health instead. It never hurts the player, and its kills score full points without the headshot bonus.
 
 **Progression.** Clearing wave 15 advances prestige for your next New Game+ run and awards the next unearned badge, up to five.
 
