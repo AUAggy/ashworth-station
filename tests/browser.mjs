@@ -947,6 +947,23 @@ for(const [width,height] of [[844,390],[667,375],[390,844],[360,740],[1024,768]]
   await page.locator('#offer button').nth(1).tap();
   assert.equal(await evaluate(page,()=>__test.offer),null);
 });
+add('zombie voices: every type and cue sounds, a horde is capped, attack warnings outrank growls', {}, async page=>{
+  const r=await evaluate(page,()=>{const t=__test,out={silent:[]};t.startGame();t.SFX.init();
+    const at=()=>t.player.pos.clone(),made=f=>{const n=window.__audio.gains.length;f();return window.__audio.gains.length-n;};
+    // The voice limit reads the audio clock, so spend the cheap checks first.
+    const one=made(()=>t.SFX.growl(at(),'walker'));out.one=one>0;
+    let growls=1;for(let i=0;i<40;i++)if(made(()=>t.SFX.growl(at(),'brute')))growls++;out.growls=growls;
+    let snarls=0;for(let i=0;i<40;i++)if(made(()=>t.SFX.snarl(at(),'runner')))snarls++;out.snarls=snarls;
+    return out;});
+  assert.equal(r.one,true);assert.equal(r.growls,5);assert.equal(r.snarls,7);
+});
+add('attack windup plays the snarl for the attacking type', {}, async page=>{
+  const r=await evaluate(page,()=>{const t=__test,out=[];t.startGame();t.setup({fallbackLook:true});t.SFX.snarl=(p,type)=>out.push(type);
+    for(const type of ['walker','runner','crawler','brute']){t.clearEnemies();t.player.hp=100;
+      t.spawnZombie(type,t.player.pos.x,0,t.player.pos.z-1.2);for(let i=0;i<40&&out.at(-1)!==type;i++)t.updateEnemies(.05);}
+    return out;});
+  assert.deepEqual([...new Set(r)],['walker','runner','crawler','brute']);
+});
 const only = process.argv.find(arg=>arg.startsWith('--only='))?.slice(7);
 const selected = only ? cases.filter(([name])=>new RegExp(only,'i').test(name)) : cases;
 try {
