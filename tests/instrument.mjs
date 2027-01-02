@@ -8,7 +8,7 @@ window.__test = {
   suspend: typeof suspend === 'function' ? suspend : undefined,
   spawnFlank, spawnOne, raycastEnemies, dropAmmo, dropMed, updatePickups, clearPickups,
   damageEnemy, damagePlayer, express, expressPass, updateExpress, blackout, mains, updateBlackout, up, openOffer, takeUpgrade, callExpress, addCharge, magOf, maxHP,
-  SFX, renderer, get offer(){return offer;}, get calls(){return calls;}, get score(){return score;}, updateFlicker,
+  SFX, rushSpeed, renderer, get offer(){return offer;}, get calls(){return calls;}, get score(){return score;}, updateFlicker,
   player, weapons, keys, touch, wave, enemies, stats, trainState, train, trainDoors, trainDoorWorldZ, pickups, blockers,
   camera, muzzleLight, flickers,
   limits: {Z_MIN,Z_MAX,PLAT,BED,EYE,TRAIN_X},
