@@ -939,7 +939,7 @@ for(const [width,height] of [[844,390],[667,375],[390,844],[360,740],[1024,768]]
   const hits=await evaluate(page,()=>{__test.startGame();__test.openOffer();
     const box=id=>document.getElementById(id).getBoundingClientRect(),o=box('offer'),out=[];
     if(o.left<0||o.right>innerWidth||o.bottom>innerHeight)out.push('off screen');
-    for(const b of document.querySelectorAll('#offer button'))if(b.scrollWidth>b.clientWidth+1)out.push('clipped '+b.textContent);
+    for(let i=0;i<60;i++){__test.openOffer();for(const b of document.querySelectorAll('#offer button'))if(b.scrollWidth>b.clientWidth+1||b.getBoundingClientRect().height>110)out.push('bad fit '+b.textContent);}
     for(const id of ['fireBtn','jumpBtn','flipBtn','reloadBtn','pauseBtn','score','hpWrap','callBtn','topHud']){if(!document.getElementById(id))continue;const q=box(id);
       if(o.left<q.right-1&&q.left<o.right-1&&o.top<q.bottom-1&&q.top<o.bottom-1)out.push(id);}
     return out;});

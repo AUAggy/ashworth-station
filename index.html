@@ -3309,13 +3309,13 @@ const stats={kills:0,shots:0,hits:0};
    One of three, free, after every odd wave, for this run only. Points are never
    spent, because the score is the record; they charge the express instead. */
 const UPGRADES={
-  dmg   :{n:'HOLLOW POINTS',d:'+10% damage'},
-  reload:{n:'QUICK HANDS',d:'12% faster reload'},
-  mag   :{n:'BIG MAGS',d:'+25% magazine'},
-  hp    :{n:'THICK SKIN',d:'+20 health'},
-  speed :{n:'RUNNING SHOES',d:'+6% speed'},
-  ammo  :{n:'DEEP POCKETS',d:'Refill, +25% ammo'},
-  call  :{n:'SWITCHBOARD',d:'+1 express call'}
+  dmg   :{n:'HIT HARDER',d:'+10% damage'},
+  reload:{n:'RELOAD FASTER',d:'12% quicker'},
+  mag   :{n:'FEWER RELOADS',d:'+25% bullets a load'},
+  hp    :{n:'MORE HEALTH',d:'+20 health'},
+  speed :{n:'MORE SPEED',d:'Run 6% faster'},
+  ammo  :{n:'MORE AMMO',d:'Fill up, carry 25% more'},
+  call  :{n:'EXTRA TRAIN',d:'+1 express call'}
 };
 const UP_MAX=2,CALL_MAX=2,up={};
 let offer=null,calls=0,charge=0;
@@ -3936,7 +3936,7 @@ function updateWaves(dt){
   if(wave.state==='intermission'){
     wave.t-=dt;
     if(wave.t<=0)startWave();
-    else if(wave.offer&&wave.t<8.5){wave.offer=false;openOffer();topWave('PICK AN UPGRADE');}   // once the banner is down
+    else if(wave.offer&&wave.t<8.5){wave.offer=false;openOffer();topWave(touchMode?'TAP AN UPGRADE':'PRESS 4, 5 OR 6');}   // once the banner is down
     else if(wave.t<3.2)topWave('NEXT WAVE IN '+Math.ceil(wave.t));
   }
   else if(wave.state==='train'){
