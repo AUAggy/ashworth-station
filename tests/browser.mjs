@@ -964,6 +964,39 @@ add('attack windup plays the snarl for the attacking type', {}, async page=>{
     return out;});
   assert.deepEqual([...new Set(r)],['walker','runner','crawler','brute']);
 });
+add('conductor: one preview in wave 10 at half health, none in 11-14, full strength in 15', {}, async page=>{
+  const r=await evaluate(page,()=>{const t=__test,out={};t.startGame();
+    for(let w=1;w<=15;w++){t.setup({waveNum:w});const c=t.buildComposition(36,w===15);out[w]=c.filter(x=>x==='conductor').length;
+      if(c.length!==36)out.bad=w;if(w===10)out.place=c.length-c.indexOf('conductor');}
+    t.setup({waveNum:10});const a=t.spawnZombie('conductor',0,0,0,{}),b10=a.max/(1+9*.11);
+    t.setup({waveNum:15});const z=t.spawnZombie('conductor',3,0,0,{});out.ratio=b10/(z.max/(1+14*.11));return out;});
+  for(let w=1;w<=15;w++)assert.equal(r[w],w===10||w===15?1:0,'wave '+w);
+  assert.equal(r.bad,undefined);assert.equal(r.place,5);assert.ok(Math.abs(r.ratio-.5)<1e-9);
+});
+for(const casual of [false,true])add(`whistle ${casual?'EASY':'HERO'}: warns, rushes only nearby zombies, never stacks, wears off`, {}, async page=>{
+  const r=await evaluate(page,casual=>{const t=__test,out={};t.setup({casual});t.startGame();t.setup({waveNum:1});t.player.pos.z=30;
+    const other=t.spawnZombie('conductor',-3,0,-5,{}),c=t.spawnZombie('conductor',0,0,-5,{}),near=t.spawnZombie('walker',3,0,-5,{}),far=t.spawnZombie('walker',0,0,-30,{});
+    const run=s=>{for(let i=0;i<s*60;i++)t.updateEnemies(1/60);};
+    run(4.9);out.early=c.blow;run(.2);out.blowing=c.blow>0;out.both=t.enemies.filter(e=>e.blow>0).length;
+    const z=c.pos.z;let w=.1;while(c.blow>0){t.updateEnemies(1/60);w+=1/60;}out.wind=w;out.still=c.pos.z===z;
+    out.rush=[near.rush>4.9,far.rush,c.rush];out.k=t.rushSpeed(near)/near.speed;
+    out.wait=other.whistleT>5&&other.blow===0;c.whistleT=other.whistleT=99;
+    run(5.1);out.after=[near.rush>0,t.rushSpeed(near)/near.speed];
+    const q=t.spawnZombie('runner',0,0,0,{});q.speed=6.5;q.rush=5;out.cap=t.rushSpeed(q);q.speed=8;out.fast=t.rushSpeed(q);
+    return out;},casual);
+  assert.equal(r.early,0);assert.equal(r.blowing,true);assert.equal(r.both,1,'one whistle at a time');assert.equal(r.still,true);assert.equal(r.wait,true);
+  assert.ok(Math.abs(r.wind-(casual?2.2:1.5))<.2,JSON.stringify(r));assert.deepEqual(r.rush,[true,0,0]);
+  assert.ok(Math.abs(r.k-(casual?1.2:1.35))<1e-9);assert.deepEqual(r.after,[false,1]);assert.equal(r.cap,6.9);assert.equal(r.fast,8);
+});
+add('whistle: body shots do not stop it, a headshot does and stuns him', {}, async page=>{
+  const r=await evaluate(page,()=>{const t=__test;t.startGame();t.player.pos.z=30;
+    const c=t.spawnZombie('conductor',0,0,0,{}),w=t.spawnZombie('walker',2,0,0,{});
+    while(!(c.blow>0))t.updateEnemies(1/60);
+    t.damageEnemy(c,10,false);const body=c.blow>0;t.damageEnemy(c,10,true);const cut=c.blow,z=c.pos.z;
+    for(let i=0;i<110;i++)t.updateEnemies(1/60);const held=c.pos.z===z;
+    for(let i=0;i<60;i++)t.updateEnemies(1/60);return {body,cut,held,moves:c.pos.z!==z,rush:w.rush,eye:c.refs.mats[3].color.getHex()===c.eye};});
+  assert.deepEqual(r,{body:true,cut:0,held:true,moves:true,rush:0,eye:true});
+});
 const only = process.argv.find(arg=>arg.startsWith('--only='))?.slice(7);
 const selected = only ? cases.filter(([name])=>new RegExp(only,'i').test(name)) : cases;
 try {

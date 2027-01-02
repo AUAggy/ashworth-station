@@ -655,6 +655,35 @@ const SFX=(function(){
       const w=ctx.createGain();w.gain.value=0.3;mix.connect(w);w.connect(wet);
       n.start(t);n.stop(t+0.14);o.start(t);o.stop(t+0.12);
     },
+    /* A guard's pea whistle: two close reeds and a rattle. Above everything else
+       in the station, so it needs no great volume to be piercing. Short and
+       capped for headphones. 'in' is the breath before, 'cut' the sad little pfft. */
+    whistle(pos,stage){
+      if(!ctx)return;const s=spatial(pos),t=ctx.currentTime,v=Math.max(s.g,0.5),mix=ctx.createGain();
+      if(stage){
+        const cut=stage==='cut',d=cut?0.35:0.9,n=src(1.6),bp=ctx.createBiquadFilter();
+        bp.type='bandpass';bp.Q.value=2.5;
+        bp.frequency.setValueAtTime(cut?2200:700,t);bp.frequency.exponentialRampToValueAtTime(cut?400:2600,t+d);
+        n.connect(bp);env(bp,(cut?0.8:0.5)*v,cut?0.005:d*0.8,d,t).connect(mix);n.start(t);n.stop(t+d+0.05);
+      }
+      if(stage!=='in'){
+        const cut=stage==='cut',d=cut?0.3:0.9,trill=ctx.createGain();trill.gain.value=0.6;
+        const pea=ctx.createOscillator(),depth=ctx.createGain();pea.frequency.value=34;depth.gain.value=0.4;
+        pea.connect(depth);depth.connect(trill.gain);pea.start(t);pea.stop(t+d+0.05);
+        for(const f of [2480,2790]){
+          const o=ctx.createOscillator();o.type='triangle';
+          o.frequency.setValueAtTime(f*0.86,t);o.frequency.linearRampToValueAtTime(f,t+0.05);
+          if(cut)o.frequency.exponentialRampToValueAtTime(f*0.3,t+d);
+          o.connect(trill);o.start(t);o.stop(t+d+0.05);
+        }
+        const body=ctx.createGain();body.gain.setValueAtTime(0.0001,t);
+        body.gain.exponentialRampToValueAtTime((cut?0.10:0.26)*v,t+0.02);
+        body.gain.setValueAtTime((cut?0.10:0.26)*v,t+d*0.75);body.gain.exponentialRampToValueAtTime(0.0001,t+d);
+        trill.connect(body);body.connect(mix);
+      }
+      const p=panner(s.p*0.8);mix.connect(p);p.connect(master);
+      const w=ctx.createGain();w.gain.value=0.6;mix.connect(w);w.connect(wet);
+    },
     hurt(){
       if(!ctx)return;const t=ctx.currentTime;
       const o=ctx.createOscillator();o.type='sine';
@@ -2805,6 +2834,7 @@ function spawnZombie(type,x,y,z,opts){
     phase:rand(0,TAU),atkCd:rand(0.2,1),lunge:0,
     atkGap:cfg.gap,windup:0,windupMax:cfg.wind,
     flankSide:(Math.random()<0.5?-1:1),
+    whistleT:5,blow:0,blown:0,stun:0,rush:0,eye:b.mats[3].color.getHex(),
     dead:false,deadT:0,fall:0,growl:rand(1,6),
     state:opts.state||'walk',exitX:opts.exitX||0,
     yaw:0,flash:0,hurt:0,radius:(crawl?0.40:0.52)*cfg.scale,
@@ -2816,6 +2846,7 @@ function spawnZombie(type,x,y,z,opts){
     bcY:crawl?0.40:1.45, bcR:1.45,
     aimY:crawl?0.44:2.05
   };
+  if(type==='conductor'&&waveNum===PREVIEW_WAVE){e.hp*=0.5;e.max*=0.5;e.pts*=0.5;}
   b.g.scale.setScalar(cfg.scale);
   b.g.position.copy(e.pos);
   enemyRoot.add(b.g);
@@ -2872,6 +2903,39 @@ function raycastEnemies(origin,dir,maxT){
   return best;
 }
 
+/* ================================================================ WHISTLE
+   He stops, raises it, and blows: zombies near him run for a few seconds. A
+   headshot in time, or the express, cuts it off. Always the same warning, one
+   whistle at a time, and a rush restarts rather than stacks. */
+const PREVIEW_WAVE=10, RUSH_TIME=5, RUSH_R=12, RUSH_MAX=6.9;   // RUSH_MAX: still under a sprint
+const EYE_HOT=0xfff2d8;
+const eyes=(e,hot)=>e.refs.mats[3].color.setHex(hot?EYE_HOT:e.eye);
+const rushSpeed=e=>e.rush>0?Math.max(e.speed,Math.min(RUSH_MAX,e.speed*(casual?1.2:1.35))):e.speed;
+function updateWhistle(e,dt){                    // true while he is standing still for it
+  if(e.stun>0){e.stun-=dt;return e.stun>0;}
+  if(e.blow>0){
+    e.blow-=dt;if(e.blow>0)return true;
+    eyes(e,false);e.blown=0.9;e.atkCd=Math.max(e.atkCd,0.4);
+    SFX.whistle(e.pos);showHS('THEY HEARD THAT',1.4);
+    for(const o of enemies){
+      if(o.dead||o.type==='conductor'||Math.hypot(o.pos.x-e.pos.x,o.pos.z-e.pos.z)>RUSH_R)continue;
+      o.rush=RUSH_TIME;eyes(o,true);
+    }
+  }
+  if(e.blown>0){e.blown-=dt;return true;}
+  if(e.state!=='walk')return false;
+  e.whistleT-=dt;
+  if(e.whistleT>0||e.windup>0||enemies.some(o=>!o.dead&&o.blow>0))return false;
+  for(const o of enemies)o.whistleT=Math.max(o.whistleT,8);   // the others wait their turn
+  e.whistleT=rand(12,18);e.blow=casual?2.2:1.5;
+  eyes(e,true);SFX.whistle(e.pos,'in');showHS('WHISTLE! AIM FOR HIS HEAD',e.blow);
+  return true;
+}
+function stopWhistle(e){
+  e.blow=0;e.stun=2;e.atkCd=Math.max(e.atkCd,0.4);eyes(e,false);
+  SFX.whistle(e.pos,'cut');showHS('WHISTLE STOPPED',1.4);
+}
+
 /* Hit flash, over the optional highlight. The highlight is a warm self-glow on
    materials the zombie already has, so it costs no draw calls. */
 function tintZombie(e,f){
@@ -2884,6 +2948,7 @@ function damageEnemy(e,amount,head,dir){
   e.hp-=amount;e.flash=0.09;e.hurt=0.18;
   if(dir){e.pos.x+=dir.x*0.06;e.pos.z+=dir.z*0.06;}
   if(e.hp<=0){killEnemy(e,head,dir);return true;}
+  if(e.blow>0&&(head||amount>=e.max*0.5))stopWhistle(e);
   if(Math.random()<0.4)SFX.pain(e.pos,e.type);
   return false;
 }
@@ -2997,7 +3062,10 @@ function updateEnemies(dt){
        end of a telegraphed windup: it connects far more often, but you can see
        it coming and break contact. */
     const holdAt=e.reach*0.75;
-    if(e.windup>0){
+    if(e.rush>0){e.rush-=dt;if(e.rush<=0)eyes(e,false);}
+    const still=e.type==='conductor'&&updateWhistle(e,dt);
+    if(still){/* whistling or stunned: no step, no swing */}
+    else if(e.windup>0){
       e.windup-=dt;e.phase+=dt*2.0;
       if(e.windup<=0){
         if(dist<e.reach*1.15)damagePlayer(e.dmg,e.pos);
@@ -3005,7 +3073,7 @@ function updateEnemies(dt){
       }
     } else {
       if(dist>holdAt||e.state!=='walk'){
-        const sp=e.speed*(e.hurt>0?0.55:1);
+        const sp=rushSpeed(e)*(e.hurt>0?0.55:1);
         e.pos.x+=mx*sp*dt;e.pos.z+=mz*sp*dt;
         e.phase+=dt*(3.4+e.speed*1.5);
       } else e.phase+=dt*2.0;
@@ -3074,6 +3142,13 @@ function updateEnemies(dt){
       e.refs.torso.rotation.x=0.09+Math.sin(e.phase*2)*0.03;
       e.refs.head.rotation.x=lerp(e.refs.head.rotation.x,-0.12,dt*4);
       e.refs.head.rotation.z=Math.sin(e.phase*0.7)*0.09;
+    }
+    if(e.blow>0||e.blown>0){                       // hand to mouth, chest out
+      e.refs.arms[1].rotation.x=-1.25;e.refs.arms[1].rotation.z=-0.80;
+      e.refs.torso.rotation.x=-0.10;e.refs.head.rotation.x=-0.12;
+    } else if(e.stun>0){                           // head down, arms dropped
+      e.refs.arms[0].rotation.x=e.refs.arms[1].rotation.x=-0.15;
+      e.refs.head.rotation.x=0.45;
     }
     }
     placeShadow(e);
@@ -3780,6 +3855,9 @@ function buildComposition(n,final){
   for(let i=0;i<crawlers;i++)list.push('crawler');
   while(list.length<n)list.push('walker');
   for(let i=list.length-1;i>0;i--){const j=randi(0,i);const t=list[i];list[i]=list[j];list[j]=t;}
+  /* Met once at half health, then not seen again until the last train. Fifth
+     out of the doors, so there is a crowd for the whistle to work on. */
+  if(waveNum===PREVIEW_WAVE)list[Math.max(0,list.length-5)]='conductor';
   return list;
 }
 function startWave(){
@@ -3800,7 +3878,7 @@ function startWave(){
   } else {
     wave.state='train';wave.t=0;wave.src='door';
     trainArrive();
-    showBanner('WAVE '+waveNum,final?'THE LAST TRAIN':'INCOMING TRAIN',final?4.2:3.2);
+    showBanner('WAVE '+waveNum,final?'THE LAST TRAIN':waveNum===PREVIEW_WAVE?'TICKETS, PLEASE':'INCOMING TRAIN',final?4.2:3.2);
     topWave(final?'THE LAST TRAIN':'INCOMING TRAIN');
     if(final)expressT=7;
   }

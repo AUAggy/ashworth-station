@@ -10,7 +10,7 @@ Free, with nothing to install and no account. Plays on desktop, tablet and phone
 
 ## What you're up against
 
-- **Five kinds of zombie.** Walkers, fast runners, crawlers at your feet, hulking brutes, and the conductors who ride the last train.
+- **Five kinds of zombie.** Walkers, fast runners, crawlers at your feet, hulking brutes, and the conductor. When he raises his whistle, shoot him in the head or the others come running.
 - **The deadly express.** When the horn sounds, a train that isn't stopping takes every zombie on or past the yellow line. It never hurts you, so lure them over.
 - **Blackouts.** The lights fail in waves 7 and 12. Aim for the eyes.
 - **The Last Train.** Wave 15 keeps unloading.
